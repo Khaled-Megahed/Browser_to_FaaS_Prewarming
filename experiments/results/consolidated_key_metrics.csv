@@ -1,0 +1,60 @@
+experiment,view,keep_alive_s,method,variant,cold_requests,op_recall_pct,op_precision_pct,wasted_prewarms,mean_saved_ms,p95_latency_ms,total_prewarm_mb_s,source_csv
+baseline_90s,default_90s,90,No Prewarming,Nested,218,0.0,0.0,0,0.0,2500.0,0.0,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,Rule Baseline,Nested,218,67.4,71.0,60,1236.9,2400.0,2406707.5,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,Server-Side Markov (Nested),Nested,218,66.5,69.0,65,1318.5,2400.0,2736140.5,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,Page-Level ASIP (Nested),Nested,218,63.8,75.1,46,1253.8,2400.0,2127932.4,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,Selected ML Fixed (Nested),Nested,218,82.6,81.8,40,1463.8,1915.0,1840508.4,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,Selected ML + Cost-Aware (Nested),Nested,218,82.1,82.1,39,1457.7,1900.0,1757682.3,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,"RF + Cost-Aware (Global OOF ref, lam=0.035)",Nested,218,85.8,85.0,33,1530.2,1800.0,1638858.9,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+baseline_90s,default_90s,90,Oracle (Upper Bound),Nested,218,100.0,100.0,0,1877.2,1495.1,104815.1,06_EXPERIMENTAL_RESULTS/baseline/ml_audit_v3_4_1_clean/nested_lopo_comparison.csv
+keep_alive_sensitivity,full_replay,15,Full_99_RF,Frozen_90s_Tuned,450,83.6,53.7,324,1296.0,2000.0,1694212.6,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,NoKinematics_RF,Frozen_90s_Tuned,450,83.3,53.0,333,1308.5,1900.0,1753742.7,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,ContextOnly_SelectedML,Frozen_90s_Tuned,450,63.1,45.7,338,1120.4,2100.0,1727310.0,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,ContextOnly_RF_Only,Frozen_90s_Tuned,450,68.7,45.2,374,1240.8,2000.0,1913456.1,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,DOM_Hover_Only,Frozen_90s_Tuned,450,86.2,62.8,230,1106.6,2000.0,1236355.6,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,Markov_Nested,Frozen_90s_Tuned,450,46.4,34.5,397,869.9,2400.0,1889684.9,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,ASIP_Nested,Frozen_90s_Tuned,450,40.0,37.9,295,737.7,2400.0,1426668.9,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,15,Rule_Baseline,Frozen_90s_Tuned,450,61.6,37.5,462,969.0,2382.4,2100932.9,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,Full_99_RF,Frozen_90s_Tuned,352,83.8,64.4,163,1358.5,1900.0,1864889.9,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,NoKinematics_RF,Frozen_90s_Tuned,352,84.4,64.3,165,1402.0,1900.0,1886106.1,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,ContextOnly_SelectedML,Frozen_90s_Tuned,352,65.3,61.8,142,1202.6,2100.0,1719942.0,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,ContextOnly_RF_Only,Frozen_90s_Tuned,352,71.6,59.3,173,1326.4,2045.0,1985996.8,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,DOM_Hover_Only,Frozen_90s_Tuned,352,84.4,70.0,127,1149.6,1939.2,1417109.9,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,Markov_Nested,Frozen_90s_Tuned,352,58.0,49.2,211,1111.5,2400.0,2302040.2,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,ASIP_Nested,Frozen_90s_Tuned,352,51.7,53.1,161,990.7,2400.0,1812925.4,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,30,Rule_Baseline,Frozen_90s_Tuned,352,60.8,47.1,240,1018.9,2355.3,2337368.5,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,Full_99_RF,Frozen_90s_Tuned,269,84.4,75.9,72,1431.7,1900.0,1862519.7,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,NoKinematics_RF,Frozen_90s_Tuned,269,83.3,73.9,79,1431.6,1900.0,1948259.8,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,ContextOnly_SelectedML,Frozen_90s_Tuned,269,64.7,74.4,60,1232.7,2100.0,1623837.1,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,ContextOnly_RF_Only,Frozen_90s_Tuned,269,71.0,71.3,77,1356.4,2100.0,1964918.2,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,DOM_Hover_Only,Frozen_90s_Tuned,269,84.0,78.2,63,1205.1,1900.0,1562839.8,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,Markov_Nested,Frozen_90s_Tuned,269,64.7,60.8,112,1271.5,2400.0,2679304.8,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,ASIP_Nested,Frozen_90s_Tuned,269,59.1,65.4,84,1161.9,2400.0,2105320.7,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,60,Rule_Baseline,Frozen_90s_Tuned,269,63.6,60.0,114,1132.8,2500.0,2521928.8,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,Full_99_RF,Frozen_90s_Tuned,218,82.6,81.8,40,1463.8,1915.0,1840508.4,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,NoKinematics_RF,Frozen_90s_Tuned,218,83.0,80.8,43,1469.4,1900.0,1920120.5,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,ContextOnly_SelectedML,Frozen_90s_Tuned,218,66.5,84.8,26,1295.2,2100.0,1372279.7,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,ContextOnly_RF_Only,Frozen_90s_Tuned,218,72.9,79.9,40,1421.5,2100.0,1818780.9,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,DOM_Hover_Only,Frozen_90s_Tuned,218,83.0,85.8,30,1265.2,1900.0,1504393.4,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,Markov_Nested,Frozen_90s_Tuned,218,66.5,69.0,65,1318.5,2400.0,2736140.5,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,ASIP_Nested,Frozen_90s_Tuned,218,63.8,75.1,46,1253.8,2400.0,2127932.4,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+keep_alive_sensitivity,full_replay,90,Rule_Baseline,Frozen_90s_Tuned,218,67.4,71.0,60,1236.9,2400.0,2406707.5,06_EXPERIMENTAL_RESULTS/keep_alive_sensitivity/aggregate_full_replay.csv
+feature_decomposition,default_90s,90,DOM_Static_Only_19,SelectedML,218,72.5,77.5,46,1377.3,2145.0,2108632.2,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,DOM_Static_Only_19,RF_Only,218,77.5,75.4,55,1424.4,2145.0,2268830.0,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Hover_Dwell_Union_18,SelectedML,218,82.1,84.8,32,1252.8,1900.0,1547170.2,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Hover_Dwell_Union_18,RF_Only,218,77.1,80.8,40,1249.4,2076.4,1799032.4,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Pure_DOM_Hover_ML_17,SelectedML,218,80.3,85.4,30,1234.5,2076.4,1506466.9,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Pure_DOM_Hover_ML_17,RF_Only,218,79.8,82.5,37,1230.0,2070.3,1651052.9,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,DOM_Static_Plus_Hover_37,SelectedML,218,78.9,80.4,42,1423.3,2000.0,1932547.9,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,DOM_Static_Plus_Hover_37,RF_Only,218,78.9,77.8,49,1481.7,2015.0,2173196.2,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Full_99,SelectedML,218,82.6,81.8,40,1463.8,1915.0,1840508.4,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Full_99,RF_Only,218,82.6,81.8,40,1463.8,1915.0,1840508.4,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,NoKinematics,SelectedML,218,83.0,80.8,43,1469.4,1900.0,1920120.5,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,NoKinematics,RF_Only,218,83.0,80.8,43,1469.4,1900.0,1920120.5,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Pointer_DOM_Hover_NoContext,SelectedML,218,77.1,79.2,44,1380.9,2145.0,1982085.5,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,Pointer_DOM_Hover_NoContext,RF_Only,218,77.1,78.1,47,1403.0,2100.0,2051923.7,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,ContextOnly,SelectedML,218,66.5,84.8,26,1295.2,2100.0,1372279.7,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,ContextOnly,RF_Only,218,72.9,79.9,40,1421.5,2100.0,1818780.9,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,PurePointerKinematics_Position,SelectedML,218,61.0,70.4,56,1162.3,2400.0,2372822.9,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,PurePointerKinematics_Position,RF_Only,218,61.0,70.4,56,1162.3,2400.0,2372822.9,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv
+feature_decomposition,default_90s,90,DOM_Hover_Only,Heuristic,218,83.0,85.8,30,1265.2,1900.0,1504393.4,06_EXPERIMENTAL_RESULTS/feature_decomposition/aggregate_metrics.csv

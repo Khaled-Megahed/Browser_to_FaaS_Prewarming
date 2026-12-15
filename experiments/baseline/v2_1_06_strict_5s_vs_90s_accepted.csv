@@ -1,0 +1,8 @@
+policy,cold_requests,accepted_prewarms_total,accepted_prewarms_evaluable_5s,accepted_prewarms_no_invocation_within_5s,accepted_prewarms_right_censored_5s,acc_strict_next_5s_correct_all,acc_strict_next_5s_correct_cold,acc_strict_next_5s_ready_cold,acc_strict_next_5s_insuff_lead_cold,acc_strict_next_5s_correct_warm,acc_strict_next_5s_prec_all_evaluable_pct,acc_strict_next_5s_prec_cold_evaluable_pct,acc_strict_next_5s_ready_prec_cold_evaluable_pct,acc_strict_next_5s_cold_recall_pct,acc_strict_next_5s_ready_cold_recall_pct,acc_same_fn_5s_cold_hits,acc_same_fn_5s_cold_full_hits,acc_same_fn_5s_cold_partial_hits,acc_same_fn_5s_cold_recall_pct,acc_same_fn_5s_cold_full_recall_pct,acc_warm_pool_only_hits_gt_5s,op_90s_cold_hits,op_90s_cold_full_hits,op_90s_cold_recall_pct,op_90s_precision_pct,op_90s_mean_saved_ms,op_90s_p95_latency_ms
+No Prewarming,218,0,0,0,0,0,0,0,0,0,0.0,0.0,0.0,0.0,0.0,0,0,0,0.0,0.0,0,0,0,0.0,0.0,0.0,2500.0
+Rule Baseline,218,207,207,0,0,36,36,11,25,0,17.4,17.4,5.3,16.5,5.0,37,12,25,17.0,5.5,110,147,122,67.4,71.0,1236.9,2400.0
+Server-Side Markov,218,210,207,0,3,19,19,14,5,0,9.2,9.2,6.8,8.7,6.4,19,14,5,8.7,6.4,126,145,140,66.5,69.0,1318.5,2400.0
+Page-Level (ASIP-style),218,185,184,0,1,22,22,13,9,0,12.0,12.0,7.1,10.1,6.0,22,13,9,10.1,6.0,117,139,130,63.8,75.1,1253.8,2400.0
+Selected ML (Fixed),218,220,220,0,0,66,66,20,46,0,30.0,30.0,9.1,30.3,9.2,67,21,46,30.7,9.6,113,180,134,82.6,81.8,1463.8,1915.0
+Selected ML + Cost-Aware,218,218,218,0,0,69,69,23,46,0,31.7,31.7,10.6,31.7,10.6,69,23,46,31.7,10.6,110,179,133,82.1,82.1,1457.7,1900.0
+Oracle (Upper Bound),218,218,218,0,0,193,193,173,20,0,88.5,88.5,79.4,88.5,79.4,218,197,21,100.0,90.4,0,218,197,100.0,100.0,1877.2,1495.1

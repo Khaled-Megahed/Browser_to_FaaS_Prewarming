@@ -1,0 +1,70 @@
+{
+  "experiment_name": "keep_alive_sensitivity_evaluation",
+  "stage": "Stage 1 - Step 4",
+  "canonical_paths": {
+    "out_remote_dir": "../data/processed_dataset",
+    "remote_data_dir": "../data/raw_sessions",
+    "ml_root": "../ml/source",
+    "ablation_audit_dir": "../experiments/feature_ablation",
+    "official_eval_dir": "../experiments/baseline",
+    "dom_hover_dir": "../experiments/dom_hover",
+    "output_dir": "../experiments/keep_alive",
+    "python_executable": "python"
+  },
+  "protocol": {
+    "keep_alive_grid_ms": [
+      15000,
+      30000,
+      60000,
+      90000
+    ],
+    "horizon_ms": 5000.0,
+    "active_sample_ms": 25.0,
+    "idle_sample_ms": 500.0,
+    "max_warm": 2,
+    "primary_w": 4.0,
+    "cold_scale": 1.0,
+    "rtt_ms": 0.0,
+    "memory_mb_uniform": 256.0,
+    "dedup_window_ms": 300.0,
+    "seed": 42,
+    "dom_hover_policy_ms": 0,
+    "retrain_or_retune": false
+  },
+  "methods": [
+    "Full_99_RF",
+    "NoKinematics_RF",
+    "ContextOnly_SelectedML",
+    "ContextOnly_RF_Only",
+    "DOM_Hover_Only",
+    "Rule_Baseline",
+    "Markov_Nested",
+    "ASIP_Nested"
+  ],
+  "evaluation_views": [
+    "fixed_218_cohort",
+    "full_replay"
+  ],
+  "statistical_design": {
+    "test": "two-sided paired Wilcoxon signed-rank across N=22 participants",
+    "bootstrap_resamples": 5000,
+    "bootstrap_seed": 42,
+    "correction": "Holm-Bonferroni (also reporting Bonferroni)",
+    "principal_comparisons_m4": [
+      "Full_99_RF minus DOM_Hover_Only",
+      "Full_99_RF minus NoKinematics_RF",
+      "Full_99_RF minus Markov_Nested",
+      "Full_99_RF minus Rule_Baseline"
+    ],
+    "secondary_comparisons_m3": [
+      "Full_99_RF minus ContextOnly_SelectedML",
+      "Full_99_RF minus ContextOnly_RF_Only",
+      "Full_99_RF minus ASIP_Nested"
+    ],
+    "within_method_contrasts_m3": [
+      "15s minus 90s",
+      "30s minus 90s",
+      "60s minus 90s"
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "python_version": "3.12.7",
+  "sklearn_version": "1.6.1",
+  "per_function_rows": 512,
+  "lead_time_rows": 288,
+  "rf_vs_dom_transition_rows": 36,
+  "reconciliation_checks_count": 64,
+  "reconciliation_all_pass": true,
+  "max_mean_saved_reconcile_diff_ms": 0.0482,
+  "lead_issue_timestamp_check": {
+    "hit_to_issue_timestamp_matches": 7192,
+    "max_timestamp_rounding_diff_ms": 0.0,
+    "status": "PASS"
+  },
+  "protected_ta_delivery_files": 191,
+  "protected_ablation_sk161_files": 357,
+  "dom_hover_manifest_sha256_unchanged": true,
+  "keep_alive_manifest_sha256_unchanged": true,
+  "elapsed_s": 22.29,
+  "verdict": "PASS"
+}

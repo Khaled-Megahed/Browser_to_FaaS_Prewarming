@@ -1,0 +1,16 @@
+node_modules
+out
+data/*
+!data/exclude_sessions.json
+data/*.jsonl
+data/_deleted/
+.env
+.env.*
+!.env.example
+serviceAccount*.json
+.firebaserc
+*.zip
+tmp
+remote_data/
+remote_local_data/
+out_remote/

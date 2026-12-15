@@ -1,0 +1,29 @@
+{
+  "outer_folds_completed": 22,
+  "unique_held_out_participants": 22,
+  "each_fold_train_participants": [
+    21
+  ],
+  "causal_target_map_misses": 0,
+  "causal_target_map_mismatches": 0,
+  "determinism_verified": true,
+  "baseline_parity_full99_nokin_rule_markov_asip": true,
+  "ta_delivery_files_untouched": {
+    "before": 191,
+    "after": 191
+  },
+  "ablation_audit_files_untouched": {
+    "before": 357,
+    "after": 357
+  },
+  "edge_only_diagnostic_parity": {
+    "primary_accepted": 211,
+    "edge_only_accepted": 210,
+    "primary_recall_pct": 83.0,
+    "edge_only_recall_pct": 82.6,
+    "primary_saved_ms": 1265.2,
+    "edge_only_saved_ms": 1256.5
+  },
+  "elapsed_s": 170.45,
+  "verdict": "PASS"
+}

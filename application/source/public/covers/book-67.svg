@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400" direction="rtl">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="hsl(242, 52%, 28%)"/>
+      <stop offset="100%" stop-color="hsl(270, 48%, 17%)"/>
+    </linearGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="rgba(0,0,0,0)"/>
+      <stop offset="65%" stop-color="rgba(0,0,0,.18)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,.38)"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="400" fill="url(#bg)"/>
+  <rect x="284" y="0" width="16" height="400" fill="url(#spine)"/>
+  <rect x="16" y="16" width="260" height="368" rx="6" fill="none" stroke="rgba(255,255,255,.26)" stroke-width="1.2"/>
+  <text x="146" y="48" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="12" fill="rgba(255,255,255,.78)">سفر وجغرافيا</text>
+  <circle cx="150" cy="96" r="24" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.8"/><path d="M126 96h48M150 72c8 10 8 38 0 48m0-48c-8 10-8 38 0 48" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.5"/>
+  <text x="145" y="196" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="22" font-weight="700" fill="#ffffff">حول العالم في</text>
+  <text x="145" y="228" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="22" font-weight="700" fill="#ffffff">200 يوم</text>
+  <line x1="95" y1="286" x2="197" y2="286" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/>
+  <text x="146" y="314" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="15" fill="rgba(255,255,255,.92)">أنيس منصور</text>
+  <text x="146" y="362" text-anchor="middle" font-family="Segoe UI, Tahoma, Arial, sans-serif" font-size="11" fill="rgba(255,255,255,.65)">دار الشروق · مكتبة الورّاق</text>
+</svg>

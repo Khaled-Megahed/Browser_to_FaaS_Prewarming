@@ -1,0 +1,8 @@
+family,comparison,n_participants,improved,tied,worse,mean_gain_ms,median_gain_ms,ci95_lo_ms,ci95_hi_ms,wilcoxon_2sided_p,bonferroni_2sided_p
+Evaluation Primary (Bonferroni m=3),Selected ML Fixed (Nested) vs Rule Baseline,22,16,0,6,207.1,202.5,103.2,311.0,0.002195,0.006585
+Evaluation Primary (Bonferroni m=3),Selected ML Fixed (Nested) vs Server-Side Markov (Nested),22,16,0,6,139.3,153.3,16.4,267.0,0.039073,0.11722
+Evaluation Primary (Bonferroni m=3),Selected ML Fixed (Nested) vs Page-Level ASIP (Nested),22,19,0,3,202.0,197.0,78.8,321.9,0.006649,0.019948
+Secondary (Ablation Head-to-Head),Selected ML Fixed (Nested) vs Selected ML + Cost-Aware (Nested),22,11,4,7,11.2,1.2,-45.2,65.8,0.371974,
+"Secondary (ML+CA vs Baselines, unadj)",Selected ML + Cost-Aware (Nested) vs Rule Baseline,22,16,0,6,195.8,167.1,62.5,331.7,0.011473,
+"Secondary (ML+CA vs Baselines, unadj)",Selected ML + Cost-Aware (Nested) vs Server-Side Markov (Nested),22,14,0,8,128.0,121.3,-0.5,254.7,0.098411,
+"Secondary (ML+CA vs Baselines, unadj)",Selected ML + Cost-Aware (Nested) vs Page-Level ASIP (Nested),22,17,0,5,190.7,186.6,60.2,322.7,0.009274,

@@ -1,0 +1,9 @@
+fn,cold_n,Rule Baseline,Server-Side Markov (Nested),Page-Level ASIP (Nested),Selected ML Fixed (Nested),Selected ML + Cost-Aware (Nested)
+fn-home,39,41.0,33.3,30.8,43.6,41.0
+fn-catalog,27,96.3,81.5,66.7,96.3,96.3
+fn-search,23,87.0,0.0,0.0,69.6,78.3
+fn-book,29,86.2,89.7,89.7,96.6,89.7
+fn-reviews,25,60.0,64.0,60.0,80.0,80.0
+fn-cart,29,65.5,93.1,93.1,100.0,96.6
+fn-checkout,23,56.5,87.0,87.0,91.3,95.7
+fn-invoice,23,56.5,91.3,91.3,100.0,100.0

@@ -1,0 +1,21 @@
+grouping,device,n_users,method,total_requests,already_warm_requests,cold_requests,motion_cold_requests,zero_motion_cold_requests,full_hits,partial_hits,misses,overall_recall_pct,motion_recall_pct,issues_total,issues_hit,issues_wasted,precision_pct,total_saved_ms,mean_saved_per_cold_ms,mean_saved_per_hit_ms,reactive_median_ms,reactive_p95_ms,median_latency_ms,p95_latency_ms,wasted_mb_s,total_prewarm_mb_s
+"Primary (declared_device, t=0)",mouse,8,Rule Baseline,257,182,75,48,27,42,8,25,66.7,64.6,64,50,14,78.1,92479.3,1233.1,1849.6,1900.0,2500.0,0.0,2030.0,322560.0,663998.2
+"Primary (declared_device, t=0)",touchpad,14,Rule Baseline,434,291,143,63,80,80,17,46,67.8,58.7,143,97,46,67.8,177169.0,1238.9,1826.5,1900.0,2500.0,0.0,2490.0,1059840.0,1742709.3
+"Primary (declared_device, t=0)",mouse,8,Server-Side Markov (Nested),257,182,75,48,27,47,2,26,65.3,62.5,62,49,13,79.0,97726.4,1303.0,1994.4,1900.0,2500.0,0.0,2400.0,299520.0,756284.0
+"Primary (declared_device, t=0)",touchpad,14,Server-Side Markov (Nested),434,291,143,63,80,93,3,47,67.1,69.8,148,96,52,64.9,189716.7,1326.7,1976.2,1900.0,2500.0,0.0,2400.0,1198080.0,1979856.5
+"Primary (declared_device, t=0)",mouse,8,Page-Level ASIP (Nested),257,182,75,48,27,44,4,27,64.0,62.5,58,48,10,82.8,93675.8,1249.0,1951.6,1900.0,2500.0,0.0,2400.0,230400.0,633054.6
+"Primary (declared_device, t=0)",touchpad,14,Page-Level ASIP (Nested),434,291,143,63,80,86,5,52,63.6,63.5,127,91,36,71.7,179642.1,1256.2,1974.1,1900.0,2500.0,0.0,2400.0,829440.0,1494877.8
+"Primary (declared_device, t=0)",mouse,8,Selected ML Fixed (Nested),257,182,75,48,27,51,13,11,85.3,83.3,73,64,9,87.7,117281.8,1563.8,1832.5,1900.0,2500.0,0.0,1800.0,207360.0,535852.3
+"Primary (declared_device, t=0)",touchpad,14,Selected ML Fixed (Nested),434,291,143,63,80,83,33,27,81.1,73.0,147,116,31,78.9,201831.5,1411.4,1739.9,1900.0,2500.0,0.0,2090.0,714240.0,1304656.1
+"Primary (declared_device, t=0)",mouse,8,Selected ML + Cost-Aware (Nested),257,182,75,48,27,49,13,13,82.7,81.2,71,62,9,87.3,113955.3,1519.4,1838.0,1900.0,2500.0,0.0,1830.0,207360.0,508632.3
+"Primary (declared_device, t=0)",touchpad,14,Selected ML + Cost-Aware (Nested),434,291,143,63,80,84,33,26,81.8,73.0,147,117,30,79.6,203822.2,1425.3,1742.1,1900.0,2500.0,0.0,1900.0,691200.0,1249050.0
+"Exploratory (input_device, post-hoc)",mouse,5,Rule Baseline,165,118,47,27,20,25,4,18,61.7,59.3,39,29,10,74.4,54196.2,1153.1,1868.8,1900.0,2500.0,0.0,2310.0,230400.0,450120.9
+"Exploratory (input_device, post-hoc)",touchpad,17,Rule Baseline,526,355,171,84,87,97,21,53,69.0,61.9,168,118,50,70.2,215452.1,1260.0,1825.9,1900.0,2500.0,0.0,2400.0,1152000.0,1956586.6
+"Exploratory (input_device, post-hoc)",mouse,5,Server-Side Markov (Nested),165,118,47,27,20,29,1,17,63.8,59.3,39,30,9,76.9,59879.1,1274.0,1996.0,1900.0,2500.0,0.0,2400.0,207360.0,515208.6
+"Exploratory (input_device, post-hoc)",touchpad,17,Server-Side Markov (Nested),526,355,171,84,87,111,4,56,67.3,69.0,171,115,56,67.3,227564.0,1330.8,1978.8,1900.0,2500.0,0.0,2400.0,1290240.0,2220932.0
+"Exploratory (input_device, post-hoc)",mouse,5,Page-Level ASIP (Nested),165,118,47,27,20,26,2,19,59.6,59.3,35,28,7,80.0,54316.9,1155.7,1939.9,1900.0,2500.0,0.0,2400.0,161280.0,429868.4
+"Exploratory (input_device, post-hoc)",touchpad,17,Page-Level ASIP (Nested),526,355,171,84,87,104,7,60,64.9,64.3,150,111,39,74.0,219001.0,1280.7,1973.0,1900.0,2500.0,0.0,2400.0,898560.0,1698063.9
+"Exploratory (input_device, post-hoc)",mouse,5,Selected ML Fixed (Nested),165,118,47,27,20,30,9,8,83.0,81.5,45,39,6,86.7,69348.6,1475.5,1778.2,1900.0,2500.0,0.0,1870.0,138240.0,368728.5
+"Exploratory (input_device, post-hoc)",touchpad,17,Selected ML Fixed (Nested),526,355,171,84,87,104,37,30,82.5,76.2,175,141,34,80.6,249764.7,1460.6,1771.4,1900.0,2500.0,0.0,1950.0,783360.0,1471779.9
+"Exploratory (input_device, post-hoc)",mouse,5,Selected ML + Cost-Aware (Nested),165,118,47,27,20,31,9,7,85.1,81.5,45,40,5,88.9,71572.2,1522.8,1789.3,1900.0,2500.0,0.0,1800.0,115200.0,351323.0
+"Exploratory (input_device, post-hoc)",touchpad,17,Selected ML + Cost-Aware (Nested),526,355,171,84,87,102,37,32,81.3,75.0,173,139,34,80.3,246205.3,1439.8,1771.3,1900.0,2500.0,0.0,1900.0,783360.0,1406359.3

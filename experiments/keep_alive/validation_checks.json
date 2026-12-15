@@ -1,0 +1,47 @@
+{
+  "keep_alive_settings_completed": [
+    15,
+    30,
+    60,
+    90
+  ],
+  "methods_completed": [
+    "ASIP_Nested",
+    "ContextOnly_RF_Only",
+    "ContextOnly_SelectedML",
+    "DOM_Hover_Only",
+    "Full_99_RF",
+    "Markov_Nested",
+    "NoKinematics_RF",
+    "Rule_Baseline"
+  ],
+  "participants_in_full_replay": 22,
+  "participants_in_fixed_218": 22,
+  "no_prewarm_cold_denominators": {
+    "15": 450,
+    "30": 352,
+    "60": 269,
+    "90": 218
+  },
+  "fixed_218_denominator_all_ka": [
+    218
+  ],
+  "parity_90s_checks_total": 45,
+  "parity_90s_all_pass": true,
+  "frozen_candidate_counts_invariant": {
+    "Full_99_RF": 48198,
+    "NoKinematics_RF": 51221,
+    "ContextOnly_SelectedML": 73748,
+    "ContextOnly_RF_Only": 72248,
+    "DOM_Hover_Only": 25077,
+    "Markov_Nested": 1420,
+    "ASIP_Nested": 1142
+  },
+  "protected_dirs_untouched": {
+    "TA_DELIVERY_files": 191,
+    "ablation_audit_sk161_files": 357,
+    "dom_hover_only_manifest_unchanged": true
+  },
+  "elapsed_s": 112.88,
+  "verdict": "PASS"
+}

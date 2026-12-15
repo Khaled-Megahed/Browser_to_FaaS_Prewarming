@@ -1,0 +1,2 @@
+run_signature,n_elig_clean,macro_f1_8fns,log_loss,multiclass_brier,top_label_ece_15bins,mean_8fn_ovr_ece_15bins
+19457212d1d86e91b801a8d14446a0781b352416b494d5b5035619a07869cf7a,74226,0.4333,1.081,0.5518,0.023,0.0104

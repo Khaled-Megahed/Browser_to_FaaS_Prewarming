@@ -1,0 +1,1 @@
+node tools/export.js --data remote_data --out out_remote

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you reference this research project during academic review, please cite it using the metadata below. No open-source reuse license or DOI has been assigned yet."
+title: "Browser-Side Interaction and Context Signals for Proactive FaaS Prewarming: A Trace-Driven Evaluation"
+type: software
+authors:
+  - given-names: "Khaled Mohamed"
+    family-names: "Taha"
+    affiliation: "Department of Computer Science, Mansoura University, Egypt"
+date-released: 2026-12-15
+keywords:
+  - serverless computing
+  - Function-as-a-Service
+  - proactive prewarming
+  - browser interaction signals
+  - context-aware prediction
+  - cold-start latency
+  - trace-driven simulation
+repository-code: "https://github.com/Khaled-Megahed/Browser_to_FaaS_Prewarming"
+notes: "License pending author approval (see LICENSE_STATUS.md). Operational results are offline trace-driven simulations; see docs/implementation_boundaries.md."

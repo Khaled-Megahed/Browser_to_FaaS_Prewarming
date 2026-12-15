@@ -1,0 +1,12 @@
+node_modules
+data
+out
+tests
+.git
+.env
+.env.*
+*.md
+*.zip
+functions
+serviceAccount*.json
+.firebaserc*

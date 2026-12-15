@@ -1,0 +1,65 @@
+# Secrets and environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node.js dependencies
+node_modules/
+npm-debug.log*
+
+# Logs and temporary directories
+*.log
+tmp/
+temp/
+build/
+dist/
+
+# LaTeX auxiliary and build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb
+
+# Raw and participant-level telemetry datasets (excluded from public tracking)
+*.jsonl
+data/raw_sessions/
+data/processed_dataset/
+application/source/out/
+application/source/remote_data/
+application/source/remote_local_data/
+!application/source/data/exclude_sessions.json
+
+# Generated experiment checkpoints and fold-level outputs
+experiments/**/checkpoints/
+experiments/**/predictions/
+experiments/**/per_run_outputs/
+experiments/**/decision_traces/
+experiments/**/per_fold_sim/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

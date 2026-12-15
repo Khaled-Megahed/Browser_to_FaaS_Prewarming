@@ -1,0 +1,40 @@
+{
+  "eligible_samples": 74226,
+  "hover_id_nonempty_samples": 25303,
+  "dom_hover_id_nonempty_samples": 26134,
+  "geo_hover_fn_mapped_samples": 25303,
+  "geo_hover_fn_mapped_pct": 34.09,
+  "dom_hover_fn_mapped_samples": 24905,
+  "dom_hover_fn_mapped_pct": 33.55,
+  "union_fn_hover_samples": 25349,
+  "union_fn_hover_pct": 34.15,
+  "both_mapped_same_fn_samples": 24859,
+  "both_mapped_different_fn_samples": 0,
+  "geo_only_mapped_fn_samples": 444,
+  "dom_only_mapped_fn_samples": 46,
+  "when_both_mapped_dom_ms_gt_geo_ms": 20990,
+  "when_both_mapped_geo_ms_gt_dom_ms": 2946,
+  "when_both_mapped_equal_ms": 923,
+  "fn_dist_delta_nonzero_while_pointer_stationary": 18871,
+  "fn_dist_delta_nonzero_while_pointer_stationary_and_scrolling": 13234,
+  "atomic_groups_counts": {
+    "route_one_hot": 10,
+    "app_state": 6,
+    "scroll": 4,
+    "declared_device": 1,
+    "pointer_position": 2,
+    "pointer_kinematics": 12,
+    "dom_static_geometry": 19,
+    "hover_dwell": 18,
+    "dom_motion_alignment": 27
+  },
+  "ablation_configs_counts": {
+    "Full_99": 99,
+    "NoKinematics": 60,
+    "Pointer_DOM_Hover_NoContext": 39,
+    "AllPointer_DOM_Hover_NoContext": 78,
+    "ContextOnly": 21,
+    "RouteAppOnly": 16,
+    "PurePointerKinematics_Position": 14
+  }
+}

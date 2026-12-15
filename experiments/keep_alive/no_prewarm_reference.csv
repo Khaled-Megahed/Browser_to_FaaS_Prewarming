@@ -1,0 +1,5 @@
+keep_alive_s,total_requests,no_prewarm_warm_requests,no_prewarm_cold_requests,reactive_median_ms,reactive_p95_ms
+15,691,241,450,1900.0,2500.0
+30,691,339,352,1900.0,2500.0
+60,691,422,269,1900.0,2500.0
+90,691,473,218,1900.0,2500.0

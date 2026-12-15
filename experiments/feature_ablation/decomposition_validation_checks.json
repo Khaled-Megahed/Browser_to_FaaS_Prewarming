@@ -1,0 +1,16 @@
+{
+  "python_version": "3.12.7",
+  "sklearn_version": "1.6.1",
+  "n_eligible_samples": 74226,
+  "n_requests": 691,
+  "pure_dom_hover_mapped_eligible_samples": 24905,
+  "dom_hover_ms_log_max_diff": 0.0,
+  "outer_folds_completed": 88,
+  "expected_outer_folds": 88,
+  "full99_ka90_parity_diff_ms": 0.0,
+  "full99_ka15_parity_diff_ms": 0.0,
+  "protected_ta_delivery_files": 191,
+  "protected_ablation_sk161_files": 357,
+  "prior_manifests_unchanged": true,
+  "verdict": "PASS"
+}

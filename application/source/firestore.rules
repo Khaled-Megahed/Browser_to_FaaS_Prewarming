@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // الكتابة فقط، ولمرة واحدة لكل مستند. لا قراءة ولا تعديل ولا حذف من المتصفح.
+    match /sessions/{sid} {
+      allow create: if request.resource.data.keys().hasOnly(['participant', 'device', 'consent', 'appVersion', 'taskOrder', 'createdAt'])
+        && request.resource.data.participant is string && request.resource.data.participant.size() <= 8
+        && request.resource.data.device is map && request.resource.data.device.size() <= 20
+        && request.resource.data.taskOrder is list && request.resource.data.taskOrder.size() <= 10;
+      allow read, update, delete: if false;
+
+      match /chunks/{cid} {
+        allow create: if request.resource.data.keys().hasOnly(['seq', 'tStart', 'data'])
+          && request.resource.data.seq is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 400000;
+        allow read, update, delete: if false;
+      }
+    }
+  }
+}

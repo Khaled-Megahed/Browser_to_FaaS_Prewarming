@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Browser-Side Interaction and Context Signals for Proactive FaaS Prewarming: A Trace-Driven Evaluation — Research Proposal</title>
+<style>
+  :root {
+    --navy: #1B365D;
+    --navy-dark: #132744;
+    --teal: #1E8E7E;
+    --teal-soft: #EBF7F5;
+    --slate: #475569;
+    --border: #CBD5E1;
+    --bg-muted: #F8FAFC;
+    --bg-call: #F1F5F9;
+    --text: #1E293B;
+    --amber-bg: #FFFBEB;
+    --amber-border: #D97706;
+  }
+
+  @page {
+    size: letter portrait;
+    margin: 0.65in 0.68in 0.65in 0.68in;
+    @top-left {
+      content: "Browser-Side Interaction & Context Signals for Proactive FaaS Prewarming  |  Research Proposal";
+      font-family: "Segoe UI", Calibri, Arial, sans-serif;
+      font-size: 7.8pt;
+      color: #64748B;
+      border-bottom: 0.5pt solid #E2E8F0;
+      padding-bottom: 4pt;
+      margin-bottom: 8pt;
+    }
+    @bottom-right {
+      content: "Page " counter(page);
+      font-family: "Segoe UI", Calibri, Arial, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+    }
+  }
+
+  @page :first {
+    margin: 0.60in 0.68in 0.60in 0.68in;
+    @top-left { content: none; border: none; }
+    @bottom-right { content: none; }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    font-size: 9.4pt;
+    line-height: 1.40;
+    color: var(--text);
+    background: #FFFFFF;
+  }
+
+  /* Cover page */
+  .cover-page {
+    page-break-after: always;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 9.25in;
+  }
+
+  .cover-banner {
+    background: var(--navy);
+    color: #FFFFFF;
+    padding: 26pt 26pt 22pt 26pt;
+    border-bottom: 6pt solid var(--teal);
+  }
+
+  .cover-eyebrow {
+    font-size: 8.3pt;
+    letter-spacing: 2pt;
+    text-transform: uppercase;
+    color: #A7F3D0;
+    font-weight: 600;
+    margin-bottom: 10pt;
+  }
+
+  .cover-title {
+    font-size: 20pt;
+    line-height: 1.22;
+    font-weight: 700;
+    margin: 0 0 12pt 0;
+    color: #FFFFFF;
+  }
+
+  .cover-subtitle {
+    font-size: 10.2pt;
+    line-height: 1.40;
+    color: #E2E8F0;
+    margin: 0;
+    font-weight: 400;
+  }
+
+  .cover-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11pt;
+    margin-top: 16pt;
+    padding: 12pt 14pt;
+    background: var(--bg-muted);
+    border: 1pt solid var(--border);
+    border-left: 4pt solid var(--navy);
+  }
+
+  .cover-meta-label {
+    font-size: 7.8pt;
+    text-transform: uppercase;
+    letter-spacing: 1pt;
+    color: var(--slate);
+    font-weight: 700;
+    margin-bottom: 2pt;
+  }
+
+  .cover-meta-value {
+    font-size: 9.6pt;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .cover-section {
+    margin-top: 15pt;
+  }
+
+  .cover-section-label {
+    font-size: 8.5pt;
+    letter-spacing: 1.8pt;
+    text-transform: uppercase;
+    color: var(--navy);
+    font-weight: 700;
+    margin-bottom: 6pt;
+  }
+
+  .cover-list {
+    margin: 0;
+    padding-left: 16pt;
+  }
+
+  .cover-list li {
+    margin-bottom: 4.5pt;
+    font-size: 9.2pt;
+  }
+
+  .scope-notice {
+    margin-top: 14pt;
+    padding: 10pt 12pt;
+    background: var(--teal-soft);
+    border: 1pt solid #99F6E4;
+    border-left: 4pt solid var(--teal);
+    font-size: 8.8pt;
+    line-height: 1.38;
+  }
+
+  .cover-footer {
+    margin-top: 12pt;
+    padding-top: 8pt;
+    border-top: 1pt solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.8pt;
+    color: var(--slate);
+  }
+
+  /* Headings & typography */
+  h1 {
+    font-size: 13.5pt;
+    color: var(--navy);
+    border-bottom: 1.6pt solid var(--navy);
+    padding-bottom: 3pt;
+    margin: 15pt 0 8pt 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h1.first-section {
+    margin-top: 0;
+  }
+
+  h2 {
+    font-size: 10.8pt;
+    color: var(--navy-dark);
+    margin: 11pt 0 5pt 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 9.8pt;
+    color: var(--teal);
+    margin: 8pt 0 4pt 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 0 0 6.5pt 0;
+    text-align: justify;
+  }
+
+  ul, ol {
+    margin: 4pt 0 7pt 0;
+    padding-left: 17pt;
+  }
+
+  li {
+    margin-bottom: 3.5pt;
+    text-align: justify;
+  }
+
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.6pt;
+    background: #F1F5F9;
+    padding: 0.5pt 2.5pt;
+    border-radius: 2pt;
+    color: #0F172A;
+  }
+
+  /* Callouts & equations */
+  .callout {
+    background: var(--teal-soft);
+    border-left: 3.5pt solid var(--teal);
+    padding: 8pt 11pt;
+    margin: 8pt 0 9pt 0;
+    font-size: 9.3pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .callout-navy {
+    background: var(--bg-call);
+    border-left: 3.5pt solid var(--navy);
+    padding: 8pt 11pt;
+    margin: 8pt 0 9pt 0;
+    font-size: 9.3pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .callout-amber {
+    background: var(--amber-bg);
+    border-left: 3.5pt solid var(--amber-border);
+    padding: 8pt 11pt;
+    margin: 8pt 0 9pt 0;
+    font-size: 9.1pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .eq-block {
+    background: var(--bg-muted);
+    border: 0.75pt solid var(--border);
+    padding: 6.5pt 11pt;
+    margin: 6pt 0 7.5pt 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: Cambria, Georgia, "Times New Roman", serif;
+    font-size: 9.8pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .eq-num {
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    font-size: 8.6pt;
+    color: var(--slate);
+    margin-left: 10pt;
+    white-space: nowrap;
+  }
+
+  /* Tables */
+  .table-wrap {
+    margin: 8pt 0 10pt 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .table-caption {
+    font-size: 8.6pt;
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 4pt;
+    font-style: italic;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.1pt;
+    line-height: 1.32;
+  }
+
+  thead th {
+    background: var(--navy);
+    color: #FFFFFF;
+    text-align: left;
+    padding: 4.5pt 5pt;
+    font-weight: 600;
+    border: 0.5pt solid var(--navy);
+  }
+
+  tbody td {
+    padding: 4pt 5pt;
+    border-bottom: 0.5pt solid #CBD5E1;
+    border-left: 0.4pt solid #E2E8F0;
+    border-right: 0.4pt solid #E2E8F0;
+    vertical-align: top;
+  }
+
+  tbody tr:nth-child(even) {
+    background: #F8FAFC;
+  }
+
+  tbody tr.highlight-row {
+    background: #E6F4F1;
+    font-weight: 600;
+  }
+
+  .table-note {
+    font-size: 7.7pt;
+    color: var(--slate);
+    margin-top: 3.5pt;
+    line-height: 1.32;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 1pt 4pt;
+    font-size: 7.3pt;
+    font-weight: 700;
+    border-radius: 2pt;
+    white-space: nowrap;
+  }
+
+  .badge-impl { background: #DCFCE7; color: #166534; }
+  .badge-sim  { background: #DBEAFE; color: #1E40AF; }
+  .badge-none { background: #F1F5F9; color: #475569; border: 0.5pt solid #94A3B8; }
+
+  /* Figures */
+  .figure-wrap {
+    margin: 9pt 0 11pt 0;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .figure-wrap svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+
+  .figure-caption {
+    font-size: 8.3pt;
+    color: var(--slate);
+    font-style: italic;
+    margin-top: 4pt;
+    text-align: center;
+    line-height: 1.34;
+  }
+
+  /* References */
+  .ref-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 6pt 0 0 0;
+  }
+
+  .ref-item {
+    display: flex;
+    gap: 7pt;
+    font-size: 8.3pt;
+    line-height: 1.36;
+    margin-bottom: 4.5pt;
+    text-align: justify;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .ref-num {
+    min-width: 22pt;
+    font-weight: 700;
+    color: var(--navy);
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== COVER PAGE ==================== -->
+<div class="cover-page">
+  <div>
+    <div class="cover-banner">
+      <div class="cover-eyebrow">Research Project Proposal &mdash; Aligned With Final Project Scope</div>
+      <h1 class="cover-title" style="border:none; margin:0 0 12pt 0; padding:0; color:#FFFFFF;">
+        Browser-Side Interaction and Context Signals for Proactive FaaS Prewarming: A Trace-Driven Evaluation
+      </h1>
+      <p class="cover-subtitle">
+        Investigating fine-grained browser interaction geometry, hover dwell, and application-context signals for proactive serverless function prewarming via Shadow Mode telemetry, Nested Leave-One-Participant-Out learning, and offline trace-driven simulation
+      </p>
+    </div>
+
+    <div class="cover-meta-grid">
+      <div>
+        <div class="cover-meta-label">Author</div>
+        <div class="cover-meta-value">Khaled Mohamed Taha</div>
+      </div>
+      <div>
+        <div class="cover-meta-label">Affiliation</div>
+        <div class="cover-meta-value">Department of Computer Science, Mansoura University, Egypt</div>
+      </div>
+      <div>
+        <div class="cover-meta-label">Project Track</div>
+        <div class="cover-meta-value">AI-2 Research Project (2026)</div>
+      </div>
+      <div>
+        <div class="cover-meta-label">Authoritative Bibliography</div>
+        <div class="cover-meta-value">15 References ([1]&ndash;[15]) Matching Final Manuscript</div>
+      </div>
+    </div>
+
+    <div class="cover-section">
+      <div class="cover-section-label">Key Research Scope</div>
+      <ul class="cover-list">
+        <li><strong>Scale-to-zero FaaS cold-start mitigation:</strong> Separating short-horizon (&le; 5,000 ms) invocation prediction from 15&ndash;90 s warm-pool container retention and configured memory-time cost (<code>MB&middot;s</code>).</li>
+        <li><strong>Multi-signal browser representation:</strong> 99 viewport-normalized features spanning DOM target proximity, hover dwell, pointer kinematics, scroll dynamics, and application/route state across eight logical bookstore functions.</li>
+        <li><strong>Strict causal Nested LOPO &amp; ablations:</strong> 22 participant-held-out outer folds, 3-fold <code>GroupKFold</code> model selection across four ML families, deterministic <code>DOM-Hover-Only</code> benchmarking, and 242 outer ablation folds.</li>
+        <li><strong>Trace-driven evaluation &amp; boundary transparency:</strong> Explicit separation of implemented Shadow Mode telemetry and offline Python ML/simulation from unimplemented live in-browser inference and live FaaS cluster deployment.</li>
+      </ul>
+    </div>
+
+    <div class="scope-notice">
+      <strong>Scope &amp; Implementation Boundary Notice:</strong> This revised proposal reflects the finalized scope, methodology, and evidence of the completed AI-2 research project. The eight-function <em>Al-Warraq</em> bookstore SPA (with browser-local handlers), Shadow Mode telemetry collector, 99-feature extraction pipeline, 22-fold Nested LOPO evaluation, 242-fold ablations, and trace-driven FaaS simulator are implemented and completed. Prewarm dispatch, cold-start delays (1800&ndash;2500 ms), warm-pool retention (15&ndash;300 s), network RTT (0&ndash;100 ms), and <code>MB&middot;s</code> accounting are simulated offline. Live browser-side ML inference, browser-to-gateway prewarm HTTP calls, and live Knative or OpenWhisk cluster execution were not implemented and are scoped strictly as future work.
+    </div>
+  </div>
+
+  <div class="cover-footer">
+    <span>AI-2 Projects 2026 &mdash; Revised Research Proposal</span>
+    <span>December 2026</span>
+  </div>
+</div>
+
+<!-- ==================== EXECUTIVE SUMMARY ==================== -->
+<h1 class="first-section">Executive Summary</h1>
+
+<div class="callout">
+  <strong>Core Research Question:</strong> Can fine-grained, browser-observable interaction and application-context signals anticipate backend Function-as-a-Service (FaaS) invocations early enough&mdash;and accurately enough&mdash;to reduce simulated cold-start latency under bounded warm-slot budgets and varying keep-alive windows, compared with deterministic hover heuristics, route-level polling, and server-side invocation histories?
+</div>
+
+<p>
+Serverless computing, particularly Function-as-a-Service (FaaS), enables fine-grained elastic scaling by terminating idle function containers when demand subsides. However, scale-to-zero execution introduces multi-second cold-start delays when sporadic user actions arrive without a warm execution container [1]. Conversely, retaining idle containers across extended keep-alive windows inflates memory consumption and autoscaling churn [1], [7]. Within the 15-study literature corpus reviewed for this project, existing cold-start mitigators predominantly act on post-arrival server invocation logs [1], [8]&ndash;[13] or coarse client route/mobility aggregates [6], [14], leaving intra-page user interaction and client application state unobserved until an HTTP request crosses the network.
+</p>
+
+<p>
+This project investigates whether multi-signal browser telemetry captured prior to a click can predict the next logical FaaS function invocation within a strict 5,000 ms lookahead horizon. To isolate prediction quality from cloud-platform variability while protecting participant workflows from unverified runtime interference, the study follows a three-layer methodology: (1) an <strong>implemented Shadow Mode web testbed</strong> (<em>Al-Warraq</em>, an eight-function e-commerce bookstore SPA whose handlers execute locally in JavaScript while logging interaction telemetry to a Node.js collector); (2) an <strong>implemented offline Python ML and trace-driven simulation pipeline</strong> performing boundary-clean auditing, 99-feature engineering, 22-fold Nested Leave-One-Participant-Out (LOPO) model selection across four candidate ML families, 242-fold feature-group ablations, and multi-regime replay; and (3) a <strong>conceptual future deployment layer</strong> representing live Web Worker/WebAssembly inference and Knative/OpenWhisk cluster control, which remains unimplemented.
+</p>
+
+<p>
+Across 22 valid participants (81,228 raw samples; 74,226 boundary-clean eligible samples; 691 deduplicated invocations), Random Forest was selected unanimously in 22/22 outer folds. Offline trace-driven simulation (configured 1800&ndash;2500 ms cold starts, 256 MB uniform tier, <code>maxWarm = 2</code>) quantifies the trade-off between pre-hover ML lead time and low-complexity deterministic DOM hover across 15&ndash;90 s keep-alive windows while transparently separating 5 s short-horizon coverage from multi-second warm-pool retention.
+</p>
+
+<!-- ==================== 1. BACKGROUND & PROBLEM STATEMENT ==================== -->
+<h1>1. Background, Problem Statement, and Motivation</h1>
+
+<h2>1.1 Serverless Cold Starts and Keep-Alive Churn</h2>
+<p>
+FaaS platforms such as AWS Lambda, Knative, and Apache OpenWhisk decouple application logic from server provisioning by scaling function containers down to zero during inactivity. When a request invokes a function lacking an initialized container, the platform must allocate resources, initialize the runtime, and load dependencies before serving the response&mdash;adding hundreds of milliseconds to multiple seconds of cold-start latency [1]. Production workload studies show highly skewed, bursty invocation patterns that defeat static keep-alive timers [1], while empirical Knative evaluations report 10&ndash;40% extra CPU overhead from instance churn and 2&ndash;10&times; memory allocation above active usage under reactive autoscaling [7].
+</p>
+
+<h2>1.2 Distinguishing Five Related Problem Spaces</h2>
+<p>
+Evaluating browser-driven prewarming requires separating five neighboring research spaces that differ fundamentally in operational constraints:
+</p>
+<ul>
+  <li><strong>Browser interaction prediction</strong> forecasts imminent UI clicks from cursor trajectories and interaction history [2], without mapping targets onto backend microservices or accounting for container startup latency.</li>
+  <li><strong>Page navigation prediction</strong> predicts subsequent visited URLs from DOM click sequences and navigation embeddings [3], operating at page transitions rather than stateful API endpoints.</li>
+  <li><strong>User-driven and budget-constrained prefetching</strong> fetches read-only 2D data tiles [4] or mobile network objects [5] ahead of demand under cache, cellular byte, or battery budgets. Mispredicted prefetches incur transient bandwidth or storage waste over idempotent GET payloads.</li>
+  <li><strong>Serverless function prewarming</strong> initializes an idle backend execution container prior to invocation without executing side-effecting business logic [1], [6]. Unlike content prefetching, FaaS prewarming must avoid prematurely triggering mutating handlers (e.g., cart or checkout operations), must clear multi-second container startup deadlines (1.8&ndash;2.5 s in our configured model), and locks configured container memory across multi-second keep-alive windows (15&ndash;90 s).</li>
+  <li><strong>Speculative execution</strong> runs application logic ahead of confirmation and requires state-rollback mechanisms not needed for container prewarming.</li>
+</ul>
+
+<h2>1.3 Problem Statement and Research Gap</h2>
+<p>
+Most reviewed FaaS cold-start mitigators operate at the cloud control plane using post-arrival inter-arrival distributions [1], Greedy-Dual caching [8], FFT concurrency forecasts [9], co-invocation ensembles [10], invocation-pattern categorization [11], temporal convolutional arrival forecasts [12], or reinforcement learning timeouts [13]. Within the reviewed client-informed FaaS literature, ASIP [6] polls aggregated per-page user counts every 15 s to drive AWS Lambda Provisioned Concurrency via a route-to-function probability matrix, while Ademola [14] simulates mobility geofences in iFogSim without browser signals. Neither exploits intra-page pointer geometry, hover dwell, scroll dynamics, and client application state prior to HTTP emission.
+</p>
+
+<div class="callout-navy">
+  <strong>Research Gap:</strong> Within our reviewed 15-study corpus, there is a lack of participant-held-out empirical evidence isolating whether fine-grained browser interaction and application-context signals can predict specific backend FaaS entrypoints within a strict 5 s horizon, how much operational mitigation comes from &le; 5 s readiness versus &gt; 5 s warm-pool retention, and whether multi-signal ML outperforms a zero-ML deterministic DOM-hover heuristic, server-side Markov transitions, and route-level ASIP polling across 15&ndash;90 s keep-alive regimes.
+</div>
+
+<!-- ==================== 2. RELATED WORK ==================== -->
+<h1>2. Related Work and Comparative Positioning</h1>
+
+<p>
+The 15-study literature corpus anchors this research across four threads. To maintain rigorous scholarly framing, we explicitly distinguish the two non-peer-reviewed student theses ([6], [14]) and one arXiv preprint ([7]) from the 12 peer-reviewed publications.
+</p>
+
+<h2>2.1 Browser Interaction Prediction and Content Prefetching</h2>
+<p>
+Kwok et al. [2] trained a dual-stream LSTM on past mouse movements and activity history using a 90%/10% random train/test split across crowdsourcing and web-search tasks, achieving 71.2% and 76.5% next-interaction accuracy (above 70% at 0.5 s lookahead and declining through 2.5 s, alongside 86.5% accuracy in a separate non-intentional click detection pilot). Joo and Lee [3] proposed WebProfiler, pairing in-app DOM clicks with a GRU model on 10-user traces (+13.7% average F-measure; 0.798 top-3 accuracy on top 200 URLs). Both establish pre-click predictability in web interfaces, but neither models FaaS function targets, container boot deadlines, or idle memory retention.
+</p>
+<p>
+In adjacent prefetching work, Battle et al. [4] (ForeCache) combined SVM pan/zoom interaction-phase classification with Markov and data-feature recommenders to prefetch read-only 2D visualization tiles (~5.3&times; latency drop, 984 ms to 185 ms), and Higgins et al. [5] (IMP) gated mobile network prefetches using application hints and hit rates against cellular data and battery budgets (2&ndash;8&times; faster email, 2&ndash;6&times; faster news). Because both transfer read-only content rather than initializing stateful FaaS runtime containers under multi-second keep-alive locks, they represent adjacent cost-aware foundations rather than direct FaaS competitors.
+</p>
+
+<h2>2.2 Server-Side and Client-Informed FaaS Mitigation</h2>
+<p>
+At the cloud orchestration layer, Shahrad et al. [1] characterized heavy-tailed Azure Functions workloads and introduced histogram keep-alive and ARIMA prewarming. FaasCache [8] modeled eviction as Greedy-Dual caching weighted by frequency, memory, and initialization cost; IceBreaker [9] paired FFT per-minute concurrency forecasts with heterogeneous node placement; SPES [11] categorized invocation patterns for preloading and unloading under instantaneous-startup assumptions; Nguyen [12] applied TCN forecasting at 5&ndash;15 min horizons with an unimplemented policy; Vahidinia et al. [13] combined RL idle timeouts with LSTM pool sizing on synthetic OpenWhisk workloads; and Karamzadeh and Shameli-Sendi [10] used a six-model ensemble over co-invoked functions on Knative with Kata lightweight VMs (83&ndash;92% cold-start reduction across 200-call tests, without reporting wasted memory or boot times). Kondrashov et al. [7] (arXiv preprint) quantified reactive Knative CPU churn and excess memory allocation, while Ghorbian and Ghobaei-Arani [15] surveyed loading-time runtime optimizations (microVMs, snapshots, checkpoint/restore) that shorten underlying cold starts and are complementary to proactive prediction.
+</p>
+<p>
+For client-informed FaaS warming, Persson and Branth Sj&ouml;berg [6] (BSc thesis, ASIP) polled per-page user counts every 15 s to drive AWS Lambda Provisioned Concurrency via a route-to-function probability matrix; in a 15-participant evaluation, p99 response time fell by 25&ndash;31%, though 50th and 90th percentiles did not improve and route-level polling omitted intra-page signals. We adapt ASIP&rsquo;s route-entry probability model as a direct Nested LOPO baseline. Separately, Ademola [14] (MSc research project) simulated mobility geofence container prewarming in iFogSim using taxi GPS and Azure traces under synthetic 2 s delays; Ademola is strictly related work on edge mobility rather than a component of our architecture or evaluation.
+</p>
+
+<div class="table-wrap">
+  <div class="table-caption">Table 1. Comparative positioning of the 15-study literature corpus against this trace-driven evaluation.</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:17%;">Study</th>
+        <th style="width:18%;">Signal Used</th>
+        <th style="width:16%;">Decision Location</th>
+        <th style="width:16%;">Target Prepared</th>
+        <th style="width:11%;">Deadline?</th>
+        <th style="width:10%;">Cost / Cap?</th>
+        <th style="width:12%;">Evaluation Basis</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Kwok et al. [2] (IUI &rsquo;18)</td>
+        <td>Mouse trajectories &amp; history</td>
+        <td>Client / offline model</td>
+        <td>Next UI click</td>
+        <td>Partial (0.5&ndash;2.5 s)</td>
+        <td>No</td>
+        <td>User study, offline</td>
+      </tr>
+      <tr>
+        <td>WebProfiler [3] (Access &rsquo;19)</td>
+        <td>DOM clicks &amp; navigations</td>
+        <td>Client trace &rarr; GRU</td>
+        <td>Next navigated URL</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Offline user traces</td>
+      </tr>
+      <tr>
+        <td>ForeCache [4] (SIGMOD &rsquo;16)</td>
+        <td>Pan/zoom &amp; data features</td>
+        <td>Middleware layer</td>
+        <td>2D array data tiles</td>
+        <td>No</td>
+        <td>Partial (cache)</td>
+        <td>User study + backend</td>
+      </tr>
+      <tr>
+        <td>IMP [5] (MobiSys &rsquo;12)</td>
+        <td>App hints &amp; hit rates</td>
+        <td>Mobile client library</td>
+        <td>Network objects</td>
+        <td>No</td>
+        <td>Yes (battery/data)</td>
+        <td>Live mobile + traces</td>
+      </tr>
+      <tr>
+        <td>ASIP [6] (BSc &rsquo;23)*</td>
+        <td>Per-page user counts</td>
+        <td>External 15 s loop</td>
+        <td>Lambda prov. conc.</td>
+        <td>No (omits timing)</td>
+        <td>No (fixed thresh.)</td>
+        <td>AWS Lambda study</td>
+      </tr>
+      <tr>
+        <td>Ademola [14] (MSc &rsquo;24)</td>
+        <td>GPS mobility &amp; geofences</td>
+        <td>Edge scheduler</td>
+        <td>Edge FaaS containers</td>
+        <td>No (fixed sim.)</td>
+        <td>Partial (sim.)</td>
+        <td>iFogSim only</td>
+      </tr>
+      <tr>
+        <td>Shahrad et al. [1] (ATC &rsquo;20)</td>
+        <td>Inter-arrival histograms</td>
+        <td>Cloud manager</td>
+        <td>Prewarm &amp; KA window</td>
+        <td>Partial (IT win.)</td>
+        <td>Yes (mem. waste)</td>
+        <td>Azure + OpenWhisk</td>
+      </tr>
+      <tr>
+        <td>FaasCache [8] (ASPLOS &rsquo;21)</td>
+        <td>Recency, freq., init cost</td>
+        <td>Cloud node (eviction)</td>
+        <td>Keep-alive warm pool</td>
+        <td>No (reactive)</td>
+        <td>Yes (mem. cap)</td>
+        <td>Azure + OpenWhisk</td>
+      </tr>
+      <tr>
+        <td>IceBreaker [9] (ASPLOS &rsquo;22)</td>
+        <td>Coarse concurrency</td>
+        <td>Cluster scheduler</td>
+        <td>Hetero. warm pods</td>
+        <td>No (coarse slots)</td>
+        <td>Yes (node cost)</td>
+        <td>OpenWhisk + Azure</td>
+      </tr>
+      <tr>
+        <td>Karamzadeh [10] (JNCA &rsquo;24)</td>
+        <td>Co-function calls</td>
+        <td>Cloud gateway</td>
+        <td>Pre-invoked Kata VMs</td>
+        <td>No (5 min bins)</td>
+        <td>No (unreported)</td>
+        <td>Knative + Kata</td>
+      </tr>
+      <tr>
+        <td>SPES [11] (ICDE &rsquo;24)</td>
+        <td>Invocation classes</td>
+        <td>Cloud provisioner</td>
+        <td>Preloaded/evicted slots</td>
+        <td>No (uniform boot)</td>
+        <td>Yes (wasted mem.)</td>
+        <td>Azure trace sim.</td>
+      </tr>
+      <tr>
+        <td>Nguyen [12] (FGCS &rsquo;24)</td>
+        <td>Arrival time series</td>
+        <td>Cloud TCN forecaster</td>
+        <td>Conceptual policy</td>
+        <td>No (5&ndash;15 min)</td>
+        <td>No (unimpl.)</td>
+        <td>Offline cloud traces</td>
+      </tr>
+      <tr>
+        <td>Vahidinia [13] (IoTJ &rsquo;23)</td>
+        <td>Inter-arrival &amp; load</td>
+        <td>Cloud RL + LSTM</td>
+        <td>Timeout &amp; pool size</td>
+        <td>No</td>
+        <td>Partial (timeout)</td>
+        <td>OpenWhisk (synth.)</td>
+      </tr>
+      <tr class="highlight-row">
+        <td>This Project (2026)</td>
+        <td>DOM geom., hover, app context, scroll, kinematics</td>
+        <td>Shadow Mode &rarr; offline Nested LOPO</td>
+        <td>Simulated FaaS warm pool (config.)</td>
+        <td>Yes (sim. RTT-adj. vs. L<sub>cold</sub>)</td>
+        <td>Yes (maxWarm=2, config. MB&middot;s, W)</td>
+        <td>22-user Shadow Mode + 15&ndash;90 s replay</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="table-note">
+    *Adapted as our Page-Level (ASIP-style) Nested LOPO baseline. Kondrashov et al. [7] (arXiv preprint quantifying Knative autoscaling overhead) and Ghorbian and Ghobaei-Arani [15] (cold-start survey) provide empirical and taxonomic framing rather than prewarming systems (13 systems + 2 framing works = 15 references).
+  </div>
+</div>
+
+<div class="figure-wrap">
+  <svg viewBox="0 0 760 155" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Problem Progression">
+    <defs>
+      <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+    </defs>
+    <!-- Stage 1 -->
+    <rect x="8" y="22" width="166" height="92" rx="6" fill="#F8FAFC" stroke="#1B365D" stroke-width="1.4"/>
+    <text x="91" y="14" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">Stage 1</text>
+    <text x="91" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1B365D">FaaS Cold Starts</text>
+    <text x="91" y="60" text-anchor="middle" font-size="8.7" fill="#334155">Scale-to-zero latency vs.</text>
+    <text x="91" y="73" text-anchor="middle" font-size="8.7" fill="#334155">idle memory &amp; CPU churn [1, 7]</text>
+    <text x="91" y="130" text-anchor="middle" font-size="8.1" font-style="italic" fill="#B91C1C">Static keep-alive wastes memory</text>
+
+    <line x1="176" y1="68" x2="198" y2="68" stroke="#475569" stroke-width="1.5" marker-end="url(#arr1)"/>
+
+    <!-- Stage 2 -->
+    <rect x="200" y="22" width="166" height="92" rx="6" fill="#F8FAFC" stroke="#1B365D" stroke-width="1.4"/>
+    <text x="283" y="14" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">Stage 2</text>
+    <text x="283" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1B365D">Server-Side Policies</text>
+    <text x="283" y="60" text-anchor="middle" font-size="8.7" fill="#334155">FaasCache, IceBreaker, SPES,</text>
+    <text x="283" y="73" text-anchor="middle" font-size="8.7" fill="#334155">co-call &amp; arrival models [8-13]</text>
+    <text x="283" y="130" text-anchor="middle" font-size="8.1" font-style="italic" fill="#B91C1C">Post-arrival logs miss pre-click intent</text>
+
+    <line x1="368" y1="68" x2="390" y2="68" stroke="#475569" stroke-width="1.5" marker-end="url(#arr1)"/>
+
+    <!-- Stage 3 -->
+    <rect x="392" y="22" width="166" height="92" rx="6" fill="#F8FAFC" stroke="#1B365D" stroke-width="1.4"/>
+    <text x="475" y="14" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">Stage 3</text>
+    <text x="475" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1B365D">Coarse Client Hints</text>
+    <text x="475" y="60" text-anchor="middle" font-size="8.7" fill="#334155">ASIP 15 s route polling [6];</text>
+    <text x="475" y="73" text-anchor="middle" font-size="8.7" fill="#334155">Ademola GPS geofences [14]</text>
+    <text x="475" y="130" text-anchor="middle" font-size="8.1" font-style="italic" fill="#B91C1C">No intra-page interaction or hover cues</text>
+
+    <line x1="560" y1="68" x2="582" y2="68" stroke="#475569" stroke-width="1.5" marker-end="url(#arr1)"/>
+
+    <!-- Stage 4 -->
+    <rect x="584" y="22" width="168" height="92" rx="6" fill="#1E8E7E" stroke="#134E4A" stroke-width="1.4"/>
+    <text x="668" y="14" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1E8E7E">Stage 4 (This Work)</text>
+    <text x="668" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Multi-Signal Browser</text>
+    <text x="668" y="57" text-anchor="middle" font-size="8.7" fill="#ECFDF5">DOM geom., hover, context, scroll</text>
+    <text x="668" y="71" text-anchor="middle" font-size="8.7" fill="#ECFDF5">+ 22-fold Nested LOPO &amp;</text>
+    <text x="668" y="85" text-anchor="middle" font-size="8.7" fill="#ECFDF5">15&ndash;90 s trace-driven replay</text>
+    <text x="668" y="130" text-anchor="middle" font-size="8.1" font-weight="600" fill="#0F766E">Separates 5 s intent vs. warm retention</text>
+  </svg>
+  <div class="figure-caption">Figure 1. Evolution of the research problem from reactive cloud cold starts to trace-driven browser interaction and context prewarming.</div>
+</div>
+
+<!-- ==================== 3. RESEARCH QUESTIONS & OBJECTIVES ==================== -->
+<h1>3. Research Questions and Objectives</h1>
+
+<h2>3.1 Research Questions (RQ1&ndash;RQ4)</h2>
+<p>
+Rather than claiming general psychological intent inference, this work formulates a strictly operational prediction target&mdash;<em>next-function invocation intent</em>: predicting <code>y<sub>t</sub> &isin; {none} &cup; F</code>, the logical backend function that will next be invoked strictly within <code>(t, t + 5000 ms]</code>. Four research questions structure the investigation:
+</p>
+<ul>
+  <li><strong>RQ1 (Prediction Quality and Horizon Separation):</strong> Can multi-signal browser interaction and context features predict upcoming FaaS function invocations within 5 s under strict Nested LOPO evaluation, and how much of operational cold-start mitigation comes from short-horizon prediction (&le; 5 s) versus warm-pool retention (&gt; 5 s)?</li>
+  <li><strong>RQ2 (Signal-Group Contributions):</strong> What are the distinct predictive and operational contributions of pointer kinematics, static DOM geometry, hover dwell, and application/route/scroll context?</li>
+  <li><strong>RQ3 (Baseline Comparison):</strong> Does multi-signal browser ML improve latency savings and speculative waste over a deterministic DOM-hover heuristic (<code>T<sub>hover</sub> = 0 ms</code>), a kinematic Rule baseline, Server-Side Markov transitions, and Page-Level ASIP (plus secondary Cost-Aware utility gating)?</li>
+  <li><strong>RQ4 (Keep-Alive Retention Sensitivity):</strong> How does tightening keep-alive retention from 90 s down to 15 s reshape recall, latency savings, strict 5 s coverage, and configured memory-time cost (<code>MB&middot;s</code>)?</li>
+</ul>
+
+<h2>3.2 Research Objectives</h2>
+<ol>
+  <li><strong>O1 (Shadow Mode Testbed &amp; Collection):</strong> Deploy an eight-function e-commerce bookstore SPA running logical handlers locally in Shadow Mode alongside a Node.js telemetry collector to capture natural multi-participant desktop/laptop interaction traces without cold-start disruption.</li>
+  <li><strong>O2 (Boundary-Clean Audit &amp; 99-Feature Representation):</strong> Eliminate post-session boundary artifacts, enforce causal target-map lookups, and extract 99 viewport-normalized features across nine atomic modality blocks.</li>
+  <li><strong>O3 (Strict Causal Nested LOPO &amp; Ablations):</strong> Evaluate four ML model families inside a 22-fold participant-held-out outer loop with 3-fold inner <code>GroupKFold</code> selection, plus 242 outer ablation folds isolating individual signal modalities.</li>
+  <li><strong>O4 (Horizon-Decomposed Trace-Driven Simulation):</strong> Replay all policies under uniform capacity (<code>256 MB</code>, <code>maxWarm = 2</code>, configured <code>1800&ndash;2500 ms</code> cold starts) across 15&ndash;90 s keep-alive windows, 0&ndash;100 ms RTTs, and platform parameter profiles while cleanly separating strict 5 s coverage/readiness from &gt; 5 s retention hits.</li>
+  <li><strong>O5 (Implementation-Boundary Discipline):</strong> Document exact boundaries between implemented collection/offline ML, simulated FaaS behavior, and unimplemented live cluster deployment.</li>
+</ol>
+
+<!-- ==================== 4. SYSTEM ARCHITECTURE & BOUNDARIES ==================== -->
+<h1>4. System Architecture and Implementation Boundaries</h1>
+
+<p>
+To ensure rigorous scientific transparency, the architecture is partitioned into three distinct layers (Figure 2 and Table 2): two implemented offline/collection layers that produced all study evidence, and one conceptual future deployment layer.
+</p>
+
+<div class="figure-wrap">
+  <svg viewBox="0 0 760 198" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three-Layer Architecture">
+    <defs>
+      <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E293B"/>
+      </marker>
+      <marker id="arr2d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+      </marker>
+    </defs>
+
+    <!-- Layer 1 container -->
+    <rect x="6" y="10" width="232" height="178" rx="7" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.4"/>
+    <text x="122" y="26" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1D4ED8">1. IMPLEMENTED: SHADOW MODE COLLECTION</text>
+    <rect x="18" y="36" width="208" height="42" rx="4" fill="#FFFFFF" stroke="#2563EB" stroke-width="1"/>
+    <text x="122" y="53" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1E293B">Al-Warraq Bookstore SPA</text>
+    <text x="122" y="67" text-anchor="middle" font-size="8.1" fill="#475569">8 browser-local JS handlers (api.js, store.js)</text>
+    <line x1="122" y1="78" x2="122" y2="89" stroke="#1E293B" stroke-width="1.2" marker-end="url(#arr2)"/>
+    <rect x="18" y="91" width="208" height="42" rx="4" fill="#FFFFFF" stroke="#2563EB" stroke-width="1"/>
+    <text x="122" y="107" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1E293B">Shadow Mode Logger (mode=&apos;shadow&apos;)</text>
+    <text x="122" y="121" text-anchor="middle" font-size="8.1" fill="#475569">25 ms (40 Hz) active / 500 ms (2 Hz) idle; 0 HTTP hints</text>
+    <line x1="122" y1="133" x2="122" y2="144" stroke="#1E293B" stroke-width="1.2" marker-end="url(#arr2)"/>
+    <rect x="18" y="146" width="208" height="34" rx="4" fill="#FFFFFF" stroke="#2563EB" stroke-width="1"/>
+    <text x="122" y="161" text-anchor="middle" font-size="8.9" font-weight="700" fill="#1E293B">Node.js Collector (tools/serve.js &rarr; NDJSON)</text>
+    <text x="122" y="173" text-anchor="middle" font-size="7.8" fill="#475569">Static assets + chunk storage (53/53 unit tests)</text>
+
+    <!-- Connector L1 -> L2 -->
+    <line x1="238" y1="99" x2="262" y2="99" stroke="#1E293B" stroke-width="1.4" marker-end="url(#arr2)"/>
+    <text x="250" y="92" text-anchor="middle" font-size="7.6" font-weight="600" fill="#334155">CSVs</text>
+
+    <!-- Layer 2 container -->
+    <rect x="264" y="10" width="298" height="178" rx="7" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.4"/>
+    <text x="413" y="26" text-anchor="middle" font-size="8.6" font-weight="700" fill="#0F766E">2. IMPLEMENTED: OFFLINE PYTHON ML &amp; SIMULATOR</text>
+    <rect x="276" y="36" width="274" height="42" rx="4" fill="#FFFFFF" stroke="#0D9488" stroke-width="1"/>
+    <text x="413" y="53" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1E293B">Boundary-Clean Audit &amp; 99-Feature Extractor</text>
+    <text x="413" y="67" text-anchor="middle" font-size="8.1" fill="#475569">t &le; t_end, 5000 ms horizon, 74,226 eligible rows, 691 calls</text>
+    <line x1="413" y1="78" x2="413" y2="89" stroke="#1E293B" stroke-width="1.2" marker-end="url(#arr2)"/>
+    <rect x="276" y="91" width="274" height="42" rx="4" fill="#FFFFFF" stroke="#0D9488" stroke-width="1"/>
+    <text x="413" y="107" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1E293B">22-Fold Nested LOPO + 242-Fold Ablations</text>
+    <text x="413" y="121" text-anchor="middle" font-size="8.1" fill="#475569">3-fold GroupKFold, 4 ML models (RF 22/22), DOM-Hover, Markov, ASIP</text>
+    <line x1="413" y1="133" x2="413" y2="144" stroke="#1E293B" stroke-width="1.2" marker-end="url(#arr2)"/>
+    <rect x="276" y="146" width="274" height="34" rx="4" fill="#FFFFFF" stroke="#0D9488" stroke-width="1"/>
+    <text x="413" y="161" text-anchor="middle" font-size="8.9" font-weight="700" fill="#1E293B">Trace-Driven FaaS Simulator (simulator.py)</text>
+    <text x="413" y="173" text-anchor="middle" font-size="7.8" fill="#475569">Config. 1800&ndash;2500 ms L_cold, 256 MB, maxWarm=2, 15&ndash;300 s KA</text>
+
+    <!-- Connector L2 -> L3 -->
+    <line x1="562" y1="99" x2="586" y2="99" stroke="#64748B" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr2d)"/>
+    <text x="574" y="92" text-anchor="middle" font-size="7.5" fill="#64748B">Future</text>
+
+    <!-- Layer 3 container -->
+    <rect x="588" y="10" width="166" height="178" rx="7" fill="#F8FAFC" stroke="#64748B" stroke-width="1.4" stroke-dasharray="5,3"/>
+    <text x="671" y="26" text-anchor="middle" font-size="8.3" font-weight="700" fill="#475569">3. CONCEPTUAL (NOT BUILT)</text>
+    <rect x="598" y="42" width="146" height="48" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,2"/>
+    <text x="671" y="61" text-anchor="middle" font-size="8.9" font-weight="700" fill="#475569">In-Browser ML Runtime</text>
+    <text x="671" y="76" text-anchor="middle" font-size="7.9" fill="#64748B">Web Worker / WebAssembly</text>
+    <line x1="671" y1="90" x2="671" y2="112" stroke="#64748B" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#arr2d)"/>
+    <text x="671" y="104" text-anchor="middle" font-size="7.4" fill="#64748B">prewarm hints</text>
+    <rect x="598" y="114" width="146" height="54" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1" stroke-dasharray="4,2"/>
+    <text x="671" y="133" text-anchor="middle" font-size="8.9" font-weight="700" fill="#475569">Live FaaS Control Plane</text>
+    <text x="671" y="147" text-anchor="middle" font-size="7.9" fill="#64748B">Knative / OpenWhisk cluster</text>
+    <text x="671" y="159" text-anchor="middle" font-size="7.7" fill="#64748B">(undeployed stub only)</text>
+  </svg>
+  <div class="figure-caption">Figure 2. Three-layer system workflow explicitly separating implemented telemetry collection and offline evaluation from the conceptual future live FaaS deployment path.</div>
+</div>
+
+<div class="table-wrap">
+  <div class="table-caption">Table 2. Explicit implementation boundaries separating implemented, simulated, and unimplemented components.</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:28%;">Component</th>
+        <th style="width:16%;">Status</th>
+        <th style="width:56%;">Authoritative Implementation Scope</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><em>Al-Warraq</em> Bookstore SPA (80 books) &amp; 8 logical handlers</td>
+        <td><span class="badge badge-impl">Implemented</span></td>
+        <td>Deployed web SPA in <code>application/source/public/</code>; handlers (<code>fn-home</code>..<code>fn-invoice</code>) execute locally in JavaScript (<code>api.js</code>, <code>data.js</code>, <code>store.js</code>).</td>
+      </tr>
+      <tr>
+        <td>Browser Shadow Mode telemetry &amp; Node.js HTTP collector</td>
+        <td><span class="badge badge-impl">Implemented</span></td>
+        <td><code>mode: 'shadow'</code>, <code>liveBase: ''</code>; <code>setInterval</code> at 25 ms / 500 ms; native DOM hover + <code>syncScrollHover</code>; NDJSON chunks + CSV exporter (53/53 unit tests pass).</td>
+      </tr>
+      <tr>
+        <td>Boundary-clean audit &amp; 99-feature extraction</td>
+        <td><span class="badge badge-impl">Implemented</span></td>
+        <td>Offline Python pipeline (<code>ml/source/ml/features.py</code>) yielding 74,226 eligible samples and 691 deduplicated invocations across 22 valid participants.</td>
+      </tr>
+      <tr>
+        <td>22-fold Nested LOPO &amp; 242-fold signal ablations</td>
+        <td><span class="badge badge-impl">Implemented</span></td>
+        <td>Offline Python (<code>scikit-learn==1.6.1</code>) evaluating 4 candidate ML families (Random Forest selected 22/22), <code>DOM-Hover-Only</code>, Markov, ASIP, and ablations.</td>
+      </tr>
+      <tr>
+        <td>Prewarm dispatch, cold-start delays, warm pools &amp; RTT</td>
+        <td><span class="badge badge-sim">Simulated</span></td>
+        <td>Offline trace-driven replay (<code>ml/source/ml/simulator.py</code>) with configured 1800&ndash;2500 ms cold starts, <code>maxWarm = 2</code>, 15&ndash;300 s keep-alive, and 0&ndash;100 ms RTT.</td>
+      </tr>
+      <tr>
+        <td>Configured memory-time (<code>MB&middot;s</code>) cost accounting</td>
+        <td><span class="badge badge-sim">Simulated</span></td>
+        <td>Linear product of configured <code>256 MB</code> tier &times; unused/consumed holding duration; does not measure physical host RSS memory or cloud provider billing.</td>
+      </tr>
+      <tr>
+        <td>Live in-browser ML inference (Web Worker / WASM)</td>
+        <td><span class="badge badge-none">Not Implemented</span></td>
+        <td>All ML training and inference ran offline in Python; client ML CPU/memory inference latency was not benchmarked in the browser.</td>
+      </tr>
+      <tr>
+        <td>Live browser-to-gateway prewarm HTTP calls</td>
+        <td><span class="badge badge-none">Not Implemented</span></td>
+        <td>Zero live prewarm HTTP requests were sent during data collection (<code>shadow_issues.csv</code> has 0 rows).</td>
+      </tr>
+      <tr>
+        <td>Live Knative / OpenWhisk cluster &amp; real cold-start tests</td>
+        <td><span class="badge badge-none">Not Implemented</span></td>
+        <td><code>application/source/functions/</code> (<code>server.js</code>, <code>Dockerfile</code>, <code>deploy-knative.sh</code>) is an undeployed container stub only; participants experienced local JS execution.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== 5. TESTBED, DATA COLLECTION & PREPROCESSING ==================== -->
+<h1>5. Experimental Testbed, Data Collection, and Boundary Audit</h1>
+
+<h2>5.1 Eight-Function Bookstore Testbed</h2>
+<p>
+To elicit natural multi-step web interactions (browsing, searching, reading reviews, managing a cart, and completing checkout), we constructed <em>Al-Warraq</em>, an interactive e-commerce bookstore SPA containing 80 catalog items and eight logical backend functions (Table 3). Interactive DOM controls carry static annotations mapping elements to logical function identifiers in a per-session DOM target map. In the offline simulator, each function is assigned a representative configured cold-start duration between 1800 and 2500 ms under a uniform 256 MB memory tier (<code>ml/source/ml/config.py</code>).
+</p>
+
+<div class="table-wrap">
+  <div class="table-caption">Table 3. Eight logical storefront functions, primary routes, and configured simulator parameters (256 MB uniform tier).</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:20%;">Logical Function</th>
+        <th style="width:46%;">Primary Route / User Workflow Context</th>
+        <th class="num" style="width:17%;">Config. L<sub>cold</sub> (ms)</th>
+        <th class="num" style="width:17%;">Config. Memory (MB)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><code>fn-home</code></td><td>Landing page (<code>/</code>) and home navigation</td><td class="num">1800</td><td class="num">256</td></tr>
+      <tr><td><code>fn-catalog</code></td><td>Book catalog listing and filtering (<code>/books</code>)</td><td class="num">2000</td><td class="num">256</td></tr>
+      <tr><td><code>fn-search</code></td><td>Search bar query and results (<code>/search</code>)</td><td class="num">2400</td><td class="num">256</td></tr>
+      <tr><td><code>fn-book</code></td><td>Individual book detail view (<code>/book/:id</code>)</td><td class="num">1900</td><td class="num">256</td></tr>
+      <tr><td><code>fn-reviews</code></td><td>Customer reviews tab (<code>/book/:id/reviews</code>)</td><td class="num">1900</td><td class="num">256</td></tr>
+      <tr><td><code>fn-cart</code></td><td>Shopping cart view and mutations (<code>/cart</code>)</td><td class="num">1800</td><td class="num">256</td></tr>
+      <tr><td><code>fn-checkout</code></td><td>Checkout form workflow (<code>/checkout</code>)</td><td class="num">2100</td><td class="num">256</td></tr>
+      <tr><td><code>fn-invoice</code></td><td>Order confirmation and receipt (<code>/order/:id</code>)</td><td class="num">2500</td><td class="num">256</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>5.2 Shadow Mode Telemetry Collection and Cohort Selection</h2>
+<p>
+During data collection, the browser instrumentation operated strictly in Shadow Mode (<code>sampleMs = 25 ms</code>, 40 Hz active target; <code>idleSampleMs = 500 ms</code>, 2 Hz idle target via <code>setInterval</code>). At each tick, the logger recorded pointer coordinates, pixel velocities, heading, scroll velocity and depth, native browser hover state (<code>dom_hover_id</code>, <code>dom_hover_ms</code> including scroll-synchronized updates via <code>syncScrollHover</code>), route template, cart/form/search state, and distances and cosine alignments to the five nearest visible DOM targets. Across 81,228 raw samples, active intervals (0 &lt; &Delta;t &lt; 200 ms; 72,678 samples) achieved a median of 25.1 ms (~39.8 Hz), while idle/gap intervals (&Delta;t &ge; 200 ms; 8,528 samples) achieved a median of 500.5 ms (~2.0 Hz); a 25 Hz threshold (<code>LOW_HZ_THRESHOLD</code>) served as a session-quality floor rather than the target rate. Causal target-map lookup (restricted to entries with <code>t<sub>map</sub> &le; t<sub>sample</sub></code>) produced 0 causal misses or conflicts across 304 FaaS-mapped DOM IDs.
+</p>
+<p>
+Of 37 raw remote session recordings, 14 incomplete sessions (all lacking <code>session_end</code> and completing fewer than three tasks, with overlapping flags for &lt; 1 min active time in 5, touch input in 2, and tab hiding &gt; 60 s in 1) and 1 researcher deployment test run (<code>RLBB7CHB</code>) were excluded, yielding <strong>22 valid participants</strong>. Based on <code>declared_device</code> recorded at <code>t = 0</code>, 8 participants used an external mouse and 14 used a laptop touchpad.
+</p>
+
+<h2>5.3 Boundary-Clean Audit (<code>Audit v3.4.1-boundary-clean</code>) and Data Governance</h2>
+<p>
+Prior to model training, all logs were audited against each session&rsquo;s declared termination timestamp (<code>t<sub>end</sub></code>):
+</p>
+<ul>
+  <li><strong>Post-session event removal:</strong> Exactly 209 events recorded strictly after <code>t<sub>end</sub></code> were removed, reducing deduplicated requests (300 ms deduplication window) from 694 to <strong>691</strong> (473 already-warm and <strong>218 cold</strong> under the default 90 s keep-alive: 22 session-opening <code>fn-home</code> calls before the first telemetry sample, 89 genuine motion-preceded calls, and 107 zero-motion calls).</li>
+  <li><strong>Boundary-corrected right-censoring:</strong> Removing post-session invocations reclassified 37 samples (0.046%) in participant <code>RZKY45UY</code> from <code>fn-catalog</code> to <code>none</code> with <code>label_valid = 0</code> (<code>right_censored</code>), reducing clean training-eligible samples (<code>is_task_ui == 0 &amp; label_valid == 1</code>) from 74,263 to <strong>74,226</strong> (38,007 <code>none</code>; 36,219 function-positive) while keeping all 99 feature values numerically unchanged.</li>
+  <li><strong>Task-overlay &amp; visibility isolation:</strong> All 6,492 rows recorded over the study instruction overlay (<code>is_task_ui = 1</code>) were excluded from training and suppressed during replay, and one unclosed in-session <code>visibility: hidden</code> span was right-censored at <code>t<sub>end</sub></code>.</li>
+  <li><strong>Privacy &amp; data sharing:</strong> Because collection used an academic-research-only retention notice and high-frequency kinematics plus viewport metadata can risk re-identification, raw <code>.jsonl</code> traces and participant-level CSVs are excluded from public repository distribution; only aggregate experimental CSVs/JSONs, schemas, and code are published.</li>
+</ul>
+
+<!-- ==================== 6. PREDICTION TASK, FEATURES & ML ==================== -->
+<h1>6. Prediction Task, Feature Engineering, and ML Methodology</h1>
+
+<h2>6.1 Prediction Task and Strict 5,000 ms Label Definition</h2>
+<p>
+At each sampled interaction frame <code>t</code>, next-function invocation prediction is formulated as a <strong>9-class supervised classification problem</strong> over <code>C = {none} &cup; F</code>, where <code>F = {fn-home, fn-catalog, fn-search, fn-book, fn-reviews, fn-cart, fn-checkout, fn-invoice}</code>. Ground-truth label <code>y<sub>t</sub></code> equals the next deduplicated logical function invocation occurring strictly inside <code>(t, t + 5000 ms]</code> within the session boundary (<code>t<sub>req</sub> &le; t<sub>end</sub></code>), or <code>none</code> if no invocation occurs in that 5-second lookahead window. Unlike the earlier conceptual proposal, no separate time-to-invocation regression model is trained.
+</p>
+
+<h2>6.2 99 Viewport-Normalized Features and Ablation Blocks</h2>
+<p>
+To generalize across heterogeneous display sizes and resolutions, raw coordinates and velocities are normalized by viewport dimensions (<code>W<sub>vp</sub>, H<sub>vp</sub></code>) and diagonal <code>D = &radic;(W<sub>vp</sub>&sup2; + H<sub>vp</sub>&sup2;)</code>. Because individual DOM element IDs (such as specific book cards) are instance-specific, the per-session target map projects the top-5 nearest visible DOM targets at time <code>t</code> onto the eight logical functions <code>F</code>. For each function <code>f &isin; F</code>, the extractor computes minimum normalized distance <code>d<sub>min</sub>(f)</code>, maximum cosine alignment <code>cos<sub>max</sub>(f)</code>, top-5 membership, 4-sample distance delta <code>&Delta;d(f)</code>, union hover/dwell features, and a directional approach score:
+</p>
+
+<div class="eq-block">
+  <span><i>a<sub>t</sub></i>(<i>f</i>) = max<sub><i>k</i> &isin; <i>K<sub>t</sub></i>(<i>f</i>)</sub> &nbsp; [ max(0, cos<sub><i>k</i></sub>) / (<i>d<sub>k</sub></i><sub>,norm</sub> + &epsilon;) ], &nbsp;&nbsp; &epsilon; = 0.05</span>
+  <span class="eq-num">(1)</span>
+</div>
+
+<p>
+where <code>K<sub>t</sub>(f)</code> indexes top-5 candidate targets mapped to function <code>f</code> (fallback values when empty: <code>d<sub>min</sub> = 2.0</code>, <code>cos<sub>max</sub> = &minus;1.0</code>, <code>a<sub>t</sub> = 0.0</code>). Binary mouse hardware status uses <code>declared_device</code> at <code>t = 0</code> to prevent post-hoc metadata leakage. Table 4 summarizes the 99 engineered features across five groups.
+</p>
+
+<div class="table-wrap">
+  <div class="table-caption">Table 4. Summary of the 99 viewport-normalized browser features (partitioned into 5 summary groups / 9 atomic ablation blocks).</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:27%;">Summary Group</th>
+        <th style="width:61%;">Engineered Signals</th>
+        <th class="num" style="width:12%;">Count</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Pointer kinematics &amp; input state</td>
+        <td>Normalized (<i>x, y, v<sub>x</sub>, v<sub>y</sub></i>), speed, log(1 + speed), heading sin/cos, log(1 + &Delta;<i>t</i>), scroll <i>v</i>, |<i>v</i>|, depth, log hover/DOM-hover dwell, motion flag, <code>is_mouse</code> (<i>t</i> = 0)</td>
+        <td class="num">16</td>
+      </tr>
+      <tr>
+        <td>Rolling temporal kinematics</td>
+        <td>5- and 12-sample rolling mean speed, 12-sample max speed, normalized acceleration, 12-sample rolling scroll</td>
+        <td class="num">5</td>
+      </tr>
+      <tr>
+        <td>Route &amp; application state</td>
+        <td>10 one-hot normalized route templates, cart count/non-empty, form fill ratio/missing count, search length &amp; input focus</td>
+        <td class="num">16</td>
+      </tr>
+      <tr>
+        <td>Top-<i>k</i> target summary</td>
+        <td><i>d</i><sub>1,norm</sub>, <i>d</i><sub>2,norm</sub>, distance gap (<i>d</i><sub>2</sub> &minus; <i>d</i><sub>1</sub>), cos<sub>1</sub>, cos<sub>2</sub>, top-1 approach score</td>
+        <td class="num">6</td>
+      </tr>
+      <tr>
+        <td>Per-function intent (7 &times; 8 fns)</td>
+        <td>For each of 8 functions: <i>d</i><sub>min</sub>(<i>f</i>), cos<sub>max</sub>(<i>f</i>), in-top-5, approach <i>a<sub>t</sub></i>(<i>f</i>), union hover flag, log hover dwell, &Delta;<i>d</i>(<i>f</i>)</td>
+        <td class="num">56</td>
+      </tr>
+      <tr class="highlight-row">
+        <td>Total Engineered Features</td>
+        <td>9 atomic ablation blocks: <code>route_one_hot</code> (10), <code>app_state</code> (6), <code>scroll</code> (4), <code>declared_device</code> (1), <code>pointer_position</code> (2), <code>pointer_kinematics</code> (12), <code>dom_static_geometry</code> (19), <code>hover_dwell</code> (18), <code>dom_motion_alignment</code> (27)</td>
+        <td class="num">99</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="table-note">
+    Two audited structural couplings inform mechanism interpretation: (1) <code>hover_dwell</code> takes the logical union of geometric containment (<i>d</i><sub>1,norm</sub> = 0) and native <code>dom_hover_id</code> (augmented by <code>syncScrollHover</code>); (2) scrolling moves DOM boxes beneath a stationary cursor, making <code>fn_dist_delta_*</code> nonzero on 18,871 stationary-pointer samples.
+  </div>
+</div>
+
+<h2>6.3 Strict Causal Nested LOPO, Model Families, and Policy Gating</h2>
+<p>
+To ensure zero participant leakage across model selection, hyperparameter tuning, and evaluation, we execute <strong>22-fold Nested Leave-One-Participant-Out (LOPO)</strong> cross-validation (21 training participants per outer fold) using <code>scikit-learn==1.6.1</code> and random seed 42. Inside each outer fold, a <strong>3-fold participant-grouped inner loop (<code>GroupKFold</code>)</strong> compares four candidate model families by minimum inner out-of-fold multi-class log-loss:
+</p>
+<ul>
+  <li><strong>Logistic Regression:</strong> median-imputed, standardized, max 300 iterations (mean inner log-loss 1.2709 &plusmn; 0.0218).</li>
+  <li><strong>Random Forest:</strong> median-imputed, 200 trees, max depth 14, min leaf size 5 (mean inner log-loss <strong>1.1059 &plusmn; 0.0121</strong>; <strong>selected in 22/22 outer folds</strong>).</li>
+  <li><strong>HistGradientBoosting:</strong> max 150 iterations, depth 6, learning rate 0.06, <code>min_samples_leaf = 50</code>, L2 = 5.0, early stopping (1.3400 &plusmn; 0.0274).</li>
+  <li><strong>Multi-Layer Perceptron (MLP):</strong> median-imputed, standardized, (64, 32) hidden units, &alpha; = 10<sup>&minus;3</sup>, batch size 256, max 35 iterations, early stopping (2.2684 &plusmn; 0.0687).</li>
+</ul>
+
+<p>
+No post-hoc probability calibration (Platt scaling or isotonic regression) is applied. At runtime replay, raw class probabilities are smoothed causally via an Exponential Moving Average (EMA, &alpha; = 0.6) while gating out task overlays, hidden browser tabs, or empty target viewports (<code>g<sub>t</sub> = 1</code>):
+</p>
+
+<div class="eq-block">
+  <span><i>p&#770;<sub>t</sub></i>(<i>f</i>) = 0.5 &middot; <i>p&#770;<sub>t&minus;1</sub></i>(<i>f</i>) &nbsp;[if <i>g<sub>t</sub></i> = 1], &nbsp;&nbsp;&nbsp;&nbsp; <i>p&#770;<sub>t</sub></i>(<i>f</i>) = &alpha; &middot; <i>P</i>(<i>f</i> | <b>x</b><sub><i>t</i></sub>) + (1 &minus; &alpha;) &middot; <i>p&#770;<sub>t&minus;1</sub></i>(<i>f</i>) &nbsp;[if <i>g<sub>t</sub></i> = 0]</span>
+  <span class="eq-num">(2)</span>
+</div>
+
+<p>
+Policy thresholds are tuned strictly over pooled inner out-of-fold predictions by maximizing <code>MeanSaved<sub>ms</sub> &minus; W &times; WastedCount</code> (primary weight <code>W = 4.0</code>; sensitivity <code>W &isin; {2, 4, 6, 8}</code>). Under the primary <strong>Selected ML Fixed (Nested)</strong> policy, the controller emits a candidate prewarm for <code>f* = argmax<sub>f &isin; F</sub> p&#770;<sub>t</sub>(f)</code> when <code>p&#770;<sub>t</sub>(f*) &ge; &tau;</code> (median selected &tau; = 0.300). As a secondary ablation exploring latency-versus-memory trade-offs, <strong>Selected ML + Cost-Aware (Nested)</strong> evaluates expected net utility weighing configured cold start <code>L<sub>cold</sub>(f)</code> against idle expiration waste <code>C<sub>waste</sub>(f) = M(f) &middot; T<sub>KA</sub></code>:
+</p>
+
+<div class="eq-block">
+  <span><i>U<sub>t</sub></i>(<i>f</i>) = <i>p&#770;<sub>t</sub></i>(<i>f</i>) &middot; <i>L</i><sub>cold</sub>(<i>f</i>) &minus; &lambda; &middot; (1 &minus; <i>p&#770;<sub>t</sub></i>(<i>f</i>)) &middot; <i>C</i><sub>waste</sub>(<i>f</i>) &nbsp;&ge; 0, &nbsp;&nbsp;&nbsp; &lambda; &isin; [0.005, 0.12] ms/(MB&middot;s)</span>
+  <span class="eq-num">(3)</span>
+</div>
+
+<!-- ==================== 7. EVALUATION METHODOLOGY, BASELINES & COST MODEL ==================== -->
+<h1>7. Trace-Driven Evaluation, Baselines, and Resource Model</h1>
+
+<h2>7.1 Trace-Driven Simulator Mechanics and Five-Concept Horizon Separation</h2>
+<p>
+Candidate prewarm streams are evaluated offline in Python (<code>ml/source/ml/simulator.py</code>) by replaying the 691 boundary-clean requests against two container pools: <em>real-warm</em> containers warmed by actual invocations and <em>prewarm-slot</em> containers warmed speculatively, both expiring after keep-alive <code>T<sub>KA</sub></code>. A candidate for function <code>f</code> at timestamp <code>t<sub>pw</sub></code> is admitted only if <code>f</code> is neither real-warm nor already prewarmed and active speculative slots are below <code>maxWarm = 2</code>. For each cold request preceded by an admitted prewarm within <code>T<sub>KA</sub></code>, RTT-adjusted effective lead time is <code>&Delta;t<sub>eff</sub> = max(0, t<sub>req</sub> &minus; t<sub>pw</sub> &minus; RTT)</code>. A request yields a <strong>full hit</strong> if <code>&Delta;t<sub>eff</sub> &ge; L<sub>cold</sub>(f)</code> (0 ms residual cold delay), a <strong>partial hit</strong> if <code>0 &lt; &Delta;t<sub>eff</sub> &lt; L<sub>cold</sub>(f)</code> (saving <code>&Delta;t<sub>eff</sub></code>), or a <strong>miss</strong> otherwise. Exact row-by-row parity between the JavaScript evaluator and Python simulator was verified for the deterministic Rule Baseline across all 691 requests.
+</p>
+
+<p>
+Because the supervised classifier uses a 5 s lookahead while the default simulator retains containers for 90 s, five evaluation concepts are separated rigorously (Figure 3): (1) <em>raw pre-slot candidates</em> before slot filtering; (2) <em>accepted post-slot prewarms</em> admitted under <code>maxWarm = 2</code>; (3) <em>strict 5 s accepted coverage and precision</em> (targeting the strictly next cold invocation inside <code>(0, 5000 ms]</code>); (4) <em>strict 5 s full readiness</em> (<code>&Delta;t<sub>eff</sub> &ge; L<sub>cold</sub>(f)</code>, separating full hits from partial prewarm hits); and (5) <em>operational warm-pool hits (&gt; 5 s)</em> served warm from retained containers within <code>T<sub>KA</sub></code>.
+</p>
+
+<div class="figure-wrap">
+  <svg viewBox="0 0 760 172" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five-Concept Horizon Separation">
+    <defs>
+      <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+      </marker>
+    </defs>
+
+    <!-- Zone bars -->
+    <rect x="55" y="14" width="210" height="42" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="1.1"/>
+    <text x="160" y="32" text-anchor="middle" font-size="8.8" font-weight="700" fill="#92400E">Partial Hit (&Delta;t_eff &lt; L_cold)</text>
+    <text x="160" y="46" text-anchor="middle" font-size="7.8" fill="#78350F">Saves &Delta;t_eff; residual stall remains</text>
+
+    <rect x="265" y="14" width="160" height="42" rx="4" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="345" y="32" text-anchor="middle" font-size="8.8" font-weight="700" fill="#115E59">Strict 5 s Full Readiness</text>
+    <text x="345" y="46" text-anchor="middle" font-size="7.8" fill="#134E4A">&Delta;t_eff &ge; L_cold within (0, 5 s]</text>
+
+    <rect x="425" y="14" width="270" height="42" rx="4" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.1"/>
+    <text x="560" y="32" text-anchor="middle" font-size="8.8" font-weight="700" fill="#312E81">Operational Warm-Pool Retention Hits (&gt; 5 s)</text>
+    <text x="560" y="46" text-anchor="middle" font-size="7.8" fill="#3730A3">62.8% of RF Fixed 90 s hits (vs. 84&ndash;87% Markov/ASIP)</text>
+
+    <!-- Pre-slot / post-slot bracket -->
+    <rect x="55" y="66" width="370" height="36" rx="4" fill="#F1F5F9" stroke="#475569" stroke-width="1"/>
+    <text x="240" y="82" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1E293B">Strict 5 s Horizon Window: Raw Pre-Slot Opp. vs. Accepted Post-Slot (maxWarm = 2)</text>
+    <text x="240" y="94" text-anchor="middle" font-size="7.8" fill="#475569">RF Fixed 90 s: 86.7% raw 5 s opp. &rarr; 30.3% accepted 5 s coverage (30.0% prec.) &rarr; 9.2% strict 5 s ready</text>
+
+    <!-- Timeline axis -->
+    <line x1="25" y1="120" x2="735" y2="120" stroke="#334155" stroke-width="1.5" marker-end="url(#arr3)"/>
+
+    <!-- Ticks -->
+    <line x1="55" y1="114" x2="55" y2="126" stroke="#1B365D" stroke-width="1.5"/>
+    <text x="55" y="139" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1B365D">t_pw = 0 s</text>
+
+    <line x1="265" y1="114" x2="265" y2="126" stroke="#0D9488" stroke-width="1.5"/>
+    <text x="265" y="139" text-anchor="middle" font-size="8.2" font-weight="700" fill="#0F766E">L_cold + RTT (1.8&ndash;2.6 s)</text>
+
+    <line x1="425" y1="114" x2="425" y2="126" stroke="#1B365D" stroke-width="1.5"/>
+    <text x="425" y="139" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1B365D">5.0 s Horizon</text>
+
+    <line x1="695" y1="114" x2="695" y2="126" stroke="#64748B" stroke-width="1.5"/>
+    <text x="695" y="139" text-anchor="middle" font-size="8.2" font-weight="700" fill="#475569">T_KA (15&ndash;90 s)</text>
+
+    <text x="735" y="160" text-anchor="end" font-size="8.2" fill="#475569" font-style="italic">time elapsed since prewarm issuance (t_pw) &rarr;</text>
+  </svg>
+  <div class="figure-caption">Figure 3. Separating the 5-second supervised prediction horizon from full container readiness and 15&ndash;90 s warm-pool retention.</div>
+</div>
+
+<h2>7.2 Baselines, Sensitivity Sweeps, and Resource Cost Model</h2>
+<p>
+<code>Selected ML Fixed (Nested)</code> and <code>Selected ML + Cost-Aware (Nested)</code> are benchmarked against six baselines and upper bounds: (1) <strong>No Prewarming</strong>; (2) <strong>Rule Baseline</strong> (logged browser kinematic heuristic); (3) <strong>Server-Side Markov (Nested)</strong> estimating first-order transition probabilities <code>P(f<sub>k+1</sub> | f<sub>k</sub>)</code> at <code>t<sub>req</sub> + 1 ms</code>; (4) <strong>Page-Level ASIP (Nested)</strong> estimating route-to-function probabilities <code>P(f | r)</code> at route entry [6]; (5) <strong>Deterministic DOM-Hover-Only (Nested)</strong>, a zero-ML causal heuristic emitting when mapped <code>dom_hover_ms &ge; T<sub>hover</sub></code> (selecting <code>T<sub>hover</sub> = 0 ms</code> unanimously in 22/22 outer folds); and (6) an unconstrained <strong>Oracle</strong> upper bound.
+</p>
+<p>
+To isolate short-horizon prediction from 90 s retention (RQ4), frozen policies are replayed across <code>T<sub>KA</sub> &isin; {15, 30, 60, 90} s</code> under both <strong>Full Trace Replay</strong> (450, 352, 269, 218 cold requests) and the <strong>Controlled Fixed-218 Cohort</strong>. Additional analyses sweep simulated RTT (0, 50, 100 ms), simulated platform profiles (<em>Knative-like</em> 60 s KA / 1.15&times; cold; <em>OpenWhisk-like</em> 300 s KA / 0.9&times; cold), descriptive device strata, and <strong>242 outer ablation folds</strong> (154 macro-feature folds + 88 targeted DOM/Hover decomposition folds).
+</p>
+<p>
+<strong>Configured Memory-Time Resource Model:</strong> Total speculative memory-time (<code>MB&middot;s</code>) sums two non-overlapping configured capacity terms under the uniform <code>M(f) = 256 MB</code> tier: (i) <em>unused expired prewarm waste</em> <code>M(f) &middot; T<sub>KA</sub></code> (23,040 MB&middot;s per expired 90 s slot) and (ii) <em>consumed pre-hit holding</em> <code>M(f)(t<sub>req</sub> &minus; t<sub>pw</sub>)/1000</code> (split into initialization overlap and post-readiness idle holding). Statistical significance across <code>N = 22</code> participants uses two-sided paired Wilcoxon signed-rank tests with 5,000-resample bootstrap 95% CIs and pre-specified Bonferroni (<code>m = 3</code>) and Holm-Bonferroni (<code>m = 3, 4, 5, 6</code>) multiplicity adjustments.
+</p>
+
+<h2>7.3 Verified Project Outcomes Snapshot (Completed Offline Evaluation)</h2>
+<p>
+Table 5 summarizes verified headline metrics from the completed offline pipeline, confirming how the evaluation answers RQ1&ndash;RQ4 without duplicating the full 19-page research manuscript:
+</p>
+
+<div class="table-wrap">
+  <div class="table-caption">Table 5. Verified headline simulation outcomes across 90 s default (n = 218 cold) and 15 s Full Trace Replay (n = 450 cold) at W = 4.0.</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:27%;">Policy / Regime</th>
+        <th class="num" style="width:11%;">Op. Rec. (%)</th>
+        <th class="num" style="width:11%;">Op. Prec. (%)</th>
+        <th class="num" style="width:10%;">Unused</th>
+        <th class="num" style="width:13%;">Sim. Saved (ms)</th>
+        <th class="num" style="width:12%;">Sim. p95 (ms)</th>
+        <th class="num" style="width:16%;">Config. Mem. (MB&middot;s)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><em>90 s</em>: No Prewarming</td><td class="num">0.0</td><td class="num">0.0</td><td class="num">0</td><td class="num">0.0</td><td class="num">2500.0</td><td class="num">0</td></tr>
+      <tr><td><em>90 s</em>: Rule Baseline</td><td class="num">67.4</td><td class="num">71.0</td><td class="num">60</td><td class="num">1236.9</td><td class="num">2400.0</td><td class="num">2,406,707.5</td></tr>
+      <tr><td><em>90 s</em>: Server-Side Markov (Nested)</td><td class="num">66.5</td><td class="num">69.0</td><td class="num">65</td><td class="num">1318.5</td><td class="num">2400.0</td><td class="num">2,736,140.5</td></tr>
+      <tr><td><em>90 s</em>: Page-Level ASIP (Nested)</td><td class="num">63.8</td><td class="num">75.1</td><td class="num">46</td><td class="num">1253.8</td><td class="num">2400.0</td><td class="num">2,127,932.4</td></tr>
+      <tr><td><em>90 s</em>: DOM-Hover-Only (<i>T</i><sub>hover</sub> = 0 ms)</td><td class="num">83.0</td><td class="num">85.8</td><td class="num">30</td><td class="num">1265.2</td><td class="num">1900.0</td><td class="num">1,504,393.4</td></tr>
+      <tr class="highlight-row"><td><em>90 s</em>: Selected ML Fixed (RF 22/22)</td><td class="num">82.6</td><td class="num">81.8</td><td class="num">40</td><td class="num">1463.8</td><td class="num">1915.0</td><td class="num">1,840,508.4</td></tr>
+      <tr><td><em>90 s</em>: Selected ML + Cost-Aware</td><td class="num">82.1</td><td class="num">82.1</td><td class="num">39</td><td class="num">1457.7</td><td class="num">1900.0</td><td class="num">1,757,682.3</td></tr>
+      <tr><td><em>90 s</em>: Oracle (Upper Bound)</td><td class="num">100.0</td><td class="num">100.0</td><td class="num">0</td><td class="num">1877.2</td><td class="num">1495.1</td><td class="num">104,815.1</td></tr>
+      <tr><td><em>15 s</em>: Server-Side Markov (Nested)</td><td class="num">46.4</td><td class="num">34.5</td><td class="num">397</td><td class="num">869.9</td><td class="num">2400.0</td><td class="num">1,889,684.9</td></tr>
+      <tr><td><em>15 s</em>: Page-Level ASIP (Nested)</td><td class="num">40.0</td><td class="num">37.9</td><td class="num">295</td><td class="num">737.7</td><td class="num">2400.0</td><td class="num">1,426,668.9</td></tr>
+      <tr><td><em>15 s</em>: DOM-Hover-Only (<i>T</i><sub>hover</sub> = 0 ms)</td><td class="num">86.2</td><td class="num">62.8</td><td class="num">230</td><td class="num">1106.6</td><td class="num">2000.0</td><td class="num">1,236,355.6</td></tr>
+      <tr class="highlight-row"><td><em>15 s</em>: Full_99_RF (Frozen 90 s-Tuned)</td><td class="num">83.6</td><td class="num">53.7</td><td class="num">324</td><td class="num">1296.0</td><td class="num">2000.0</td><td class="num">1,694,212.6</td></tr>
+    </tbody>
+  </table>
+  <div class="table-note">
+    Outer OOF Random Forest quality (n = 74,226 eligible samples): 0.5874 Top-1 accuracy, 0.4333 8-function Macro-F1, and 1.0810 clipped log-loss (1.0855 raw). All operational values come from offline trace-driven replay (<code>experiments/results/consolidated_key_metrics.csv</code>).
+  </div>
+</div>
+
+<ul>
+  <li><strong>RQ1 (5 s Horizon vs. 90 s Retention):</strong> At 90 s, RF Fixed achieves 82.6% operational recall (134 full hits, 46 partial hits, 38 misses), yet strict 5 s accepted coverage is 30.3% (66/218), strict 5 s precision is 30.0% (66/220), and strict 5 s full readiness is 9.2% (20/218), because 62.8% (113/180) of operational hits come from containers retained &gt; 5 s.</li>
+  <li><strong>RQ2 (Signal Mechanisms across 242 Ablation Folds):</strong> Pure pointer kinematics perform weakly (0.1180 8-fn F1), and dropping dynamic kinematics (<code>NoKinematics</code>) causes no statistically significant 15&ndash;90 s latency drop (<i>p</i><sub>Holm</sub> &ge; 0.566). Static DOM proximity yields earlier readiness, hover dwell boosts recall, and application/route context reduces log-loss and cuts 15 s waste (409 &rarr; 324).</li>
+  <li><strong>RQ3 (Baselines &amp; Cost-Aware Gating):</strong> At 90 s, RF Fixed outperforms Rule (+207.1 ms, <i>p</i><sub>Bonf</sub> = 0.0066), ASIP (+202.0 ms, <i>p</i><sub>Bonf</sub> = 0.0199), and <code>DOM-Hover-Only</code> (+197.8 ms, <i>p</i><sub>Holm</sub> = 0.0038 in <i>m</i>=3 by converting 37 partial hits to full hits via pre-hover features), while <code>DOM-Hover-Only</code> achieves higher precision (85.8%) and fewer unused slots (30). Against 90 s Markov (+139.3 ms, <i>p</i><sub>Bonf</sub> = 0.1172) and Cost-Aware gating (+11.2 ms, <i>p</i> = 0.3720), differences are not statistically significant.</li>
+  <li><strong>RQ4 (Keep-Alive Tightening 90 s &rarr; 15 s):</strong> Shortening retention collapses Markov (46.4% recall) and ASIP (40.0%) while continuous ML maintains 83.6% recall via active &le; 5 s coverage (53.3%) and widens its Markov latency advantage to +432.6 ms/cold (<i>p</i><sub>Holm</sub> = 2.0 &times; 10<sup>&minus;5</sup>), as <code>DOM-Hover-Only</code> consumes 27.0% less configured memory-time.</li>
+</ul>
+
+<!-- ==================== 8. CONTRIBUTIONS, LIMITATIONS, DELIVERABLES & FUTURE WORK ==================== -->
+<h1>8. Contributions, Limitations, Deliverables, and Future Work</h1>
+
+<h2>8.1 Contributions</h2>
+<ol>
+  <li><strong>Multi-Signal Browser Representation &amp; Boundary-Clean Dataset:</strong> 99 viewport-normalized features and a boundary-clean 22-participant Shadow Mode dataset (81,228 raw / 74,226 eligible samples; 691 deduplicated requests) with verified JS&ndash;Python parity for the deterministic Rule Baseline.</li>
+  <li><strong>Horizon-Decomposed Evaluation &amp; Deterministic Hover Benchmarking:</strong> Rigorous separation of strict 5 s coverage/readiness from 90 s retention hits alongside head-to-head Nested LOPO benchmarking against a strong <code>DOM-Hover-Only</code> baseline.</li>
+  <li><strong>Keep-Alive Retention Unmasking (15&ndash;90 s):</strong> Dual-view evaluation (Full Replay and Fixed-218) demonstrating why event-triggered server/page baselines fail under short keep-alive windows while continuous browser scoring sustains coverage.</li>
+  <li><strong>242-Fold Signal-Mechanism Ablations &amp; Cost-Aware Audit:</strong> Quantifying the complementary roles of static DOM geometry, hover dwell, and application context alongside a kinematics null result and uniform-memory Cost-Aware utility audit.</li>
+</ol>
+
+<h2>8.2 Limitations and Threats to Validity</h2>
+<ul>
+  <li><strong>Internal Validity:</strong> In-page study task overlays (6,492 <code>is_task_ui = 1</code> rows) were excluded from training and suppressed during replay; 209 post-session events and 37 post-session labels (<code>RZKY45UY</code>) were boundary-cleaned; pre-slot Rule Baseline candidates were not logged; and the 90 s Bonferroni family was protocol-defined rather than preregistered.</li>
+  <li><strong>External Validity:</strong> Traces come from 22 desktop/laptop participants (8 mouse, 14 touchpad) on a single eight-function bookstore SPA, with cross-participant calibration variance (0.0904 mean ECE) and a 22-request causal ceiling from session-opening <code>fn-home</code> calls prior to the first telemetry tick. Generalization to mobile touch devices or multi-service DAGs is untested.</li>
+  <li><strong>Construct Validity:</strong> Shadow Mode execution omitted real 1.8&ndash;2.5 s cold-start stalls; simulator cold starts (1800&ndash;2500 ms) and <code>MB&middot;s</code> figures reflect configured uniform 256 MB parameters rather than stochastic Knative/OpenWhisk boot distributions, physical host RSS, or cloud billing; speculative and invoked TTLs share one keep-alive timer; and 0 ms client ML inference overhead is assumed.</li>
+</ul>
+
+<h2>8.3 Completed Deliverables and Future Work</h2>
+<p>
+<strong>Completed Project Deliverables:</strong> All core research artifacts are assembled in the canonical package and curated staging repository: (i) the <em>Al-Warraq</em> bookstore SPA, Shadow Mode telemetry collector, and 53 passing unit tests; (ii) the offline Python feature-engineering, Nested LOPO, ablation, and simulator codebase; (iii) aggregate non-identifying CSV/JSON experimental outputs; (iv) the final 19-page, 15-reference IEEEtran research paper; (v) the 16-slide defense presentation; and (vi) this updated research proposal with editable source.
+</p>
+<p>
+<strong>Future Work (Not Yet Implemented):</strong> Real-world deployment remains future engineering and empirical work, specifically: (1) benchmarking live in-browser ML inference (Web Worker / ONNX WebAssembly) for CPU, battery, and latency overhead; (2) deploying the eight functions onto a live Knative or OpenWhisk cluster to measure stochastic container boot and image-pull distributions; (3) measuring physical host RSS memory and actual cloud billing under decoupled speculative-versus-invoked TTL timers; (4) evaluating Cost-Aware gating under heterogeneous memory tiers; and (5) extending evaluation to hover-free mobile touch devices and multi-application workflows.
+</p>
+
+<!-- ==================== REFERENCES ==================== -->
+<h1>References</h1>
+
+<ul class="ref-list">
+  <li class="ref-item"><span class="ref-num">[1]</span><span>M. Shahrad, R. Fonseca, &Iacute;. Goiri, G. Chaudhry, P. Batum, J. Cooke, E. Laureano, C. Tresness, M. Russinovich, and R. Bianchini, &ldquo;Serverless in the Wild: Characterizing and Optimizing the Serverless Workload at a Large Cloud Provider,&rdquo; in <em>Proc. USENIX Annual Technical Conference (USENIX ATC)</em>, 2020, pp. 205&ndash;218.</span></li>
+  <li class="ref-item"><span class="ref-num">[2]</span><span>T. C. K. Kwok, E. Y. Fu, E. Y. Wu, M. X. Huang, G. Ngai, and H.-V. Leong, &ldquo;Ev&rsquo;ry Little Movement Has a Meaning of Its Own: Using Past Mouse Movements to Predict the Next Interaction,&rdquo; in <em>Proc. 23rd Int. Conf. on Intelligent User Interfaces (IUI)</em>, 2018, pp. 397&ndash;401. doi: 10.1145/3172944.3173002</span></li>
+  <li class="ref-item"><span class="ref-num">[3]</span><span>M. Joo and W. Lee, &ldquo;WebProfiler: User Interaction Prediction Framework for Web Applications,&rdquo; <em>IEEE Access</em>, vol. 7, pp. 154946&ndash;154958, 2019. doi: 10.1109/ACCESS.2019.2949077</span></li>
+  <li class="ref-item"><span class="ref-num">[4]</span><span>L. Battle, R. Chang, and M. Stonebraker, &ldquo;Dynamic Prefetching of Data Tiles for Interactive Visualization,&rdquo; in <em>Proc. ACM SIGMOD Int. Conf. on Management of Data (SIGMOD)</em>, 2016, pp. 1363&ndash;1375. doi: 10.1145/2882903.2882919</span></li>
+  <li class="ref-item"><span class="ref-num">[5]</span><span>B. D. Higgins, J. Flinn, T. J. Giuli, B. Noble, C. Peplin, and D. Watson, &ldquo;Informed Mobile Prefetching,&rdquo; in <em>Proc. 10th Int. Conf. on Mobile Systems, Applications, and Services (MobiSys)</em>, 2012, pp. 155&ndash;168. doi: 10.1145/2307636.2307651</span></li>
+  <li class="ref-item"><span class="ref-num">[6]</span><span>G. Persson and W. Branth Sj&ouml;berg, &ldquo;Mitigating Serverless Cold Starts Through Predicting Computational Resource Demand: Predicting Function Invocations Based on Real-Time User Navigation,&rdquo; Bachelor&rsquo;s Thesis (non-peer-reviewed), School of Engineering, J&ouml;nk&ouml;ping University, 2023. urn:nbn:se:hj:diva-61983</span></li>
+  <li class="ref-item"><span class="ref-num">[7]</span><span>L. Kondrashov, B. Zhou, H. Wang, and D. Ustiugov, &ldquo;The High Cost of Keeping Warm: Characterizing Overhead in Serverless Autoscaling Policies,&rdquo; <em>arXiv preprint arXiv:2509.03104</em> (non-peer-reviewed), Sep. 2025.</span></li>
+  <li class="ref-item"><span class="ref-num">[8]</span><span>A. Fuerst and P. Sharma, &ldquo;FaasCache: Keeping Serverless Computing Alive with Greedy-Dual Caching,&rdquo; in <em>Proc. 26th ACM Int. Conf. on Architectural Support for Programming Languages and Operating Systems (ASPLOS)</em>, 2021, pp. 386&ndash;400. doi: 10.1145/3445814.3446757</span></li>
+  <li class="ref-item"><span class="ref-num">[9]</span><span>R. Basu Roy, T. Patel, and D. Tiwari, &ldquo;IceBreaker: Warming Serverless Functions Better with Heterogeneity,&rdquo; in <em>Proc. 27th ACM Int. Conf. on Architectural Support for Programming Languages and Operating Systems (ASPLOS)</em>, 2022, pp. 753&ndash;767. doi: 10.1145/3503222.3507750</span></li>
+  <li class="ref-item"><span class="ref-num">[10]</span><span>A. Karamzadeh and A. Shameli-Sendi, &ldquo;Reducing Cold Start Delay in Serverless Computing Using Lightweight Virtual Machines,&rdquo; <em>Journal of Network and Computer Applications</em>, vol. 232, art. 104030, 2024. doi: 10.1016/j.jnca.2024.104030</span></li>
+  <li class="ref-item"><span class="ref-num">[11]</span><span>C. Lee, Z. Zhu, T. Yang, Y. Huo, Y. Su, P. He, and M. R. Lyu, &ldquo;SPES: Towards Optimizing Performance-Resource Trade-Off for Serverless Functions,&rdquo; in <em>Proc. 40th IEEE Int. Conf. on Data Engineering (ICDE)</em>, 2024, pp. 165&ndash;178. doi: 10.1109/ICDE60146.2024.00020</span></li>
+  <li class="ref-item"><span class="ref-num">[12]</span><span>T. N. Nguyen, &ldquo;Holistic Cold-Start Management in Serverless Computing Cloud with Deep Learning for Time Series,&rdquo; <em>Future Generation Computer Systems</em>, vol. 153, pp. 312&ndash;325, 2024. doi: 10.1016/j.future.2023.12.011</span></li>
+  <li class="ref-item"><span class="ref-num">[13]</span><span>P. Vahidinia, B. Farahani, and F. Shams Aliee, &ldquo;Mitigating Cold Start Problem in Serverless Computing: A Reinforcement Learning Approach,&rdquo; <em>IEEE Internet of Things Journal</em>, vol. 10, no. 5, pp. 3917&ndash;3927, 2023. doi: 10.1109/JIOT.2022.3165127</span></li>
+  <li class="ref-item"><span class="ref-num">[14]</span><span>O. E. Ademola, &ldquo;Optimizing Cold Start Latency in Serverless Architectures Through Edge-Based Resource Allocation,&rdquo; MSc Research Project (non-peer-reviewed), National College of Ireland, 2024.</span></li>
+  <li class="ref-item"><span class="ref-num">[15]</span><span>M. Ghorbian and M. Ghobaei-Arani, &ldquo;A Survey on the Cold Start Latency Approaches in Serverless Computing: An Optimization-Based Perspective,&rdquo; <em>Computing</em>, vol. 106, no. 11, pp. 3755&ndash;3809, 2024. doi: 10.1007/s00607-024-01335-5</span></li>
+</ul>
+
+</body>
+</html>

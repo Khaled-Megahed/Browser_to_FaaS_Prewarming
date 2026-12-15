@@ -1,0 +1,18 @@
+{
+  "rf_n_jobs": 2,
+  "selected_model_match": true,
+  "selected_model_new": "LogisticRegression",
+  "selected_model_ref": "LogisticRegression",
+  "ml_fixed_th_match": true,
+  "rf_fixed_th_match": true,
+  "max_abs_te_probs_diff": 0.00011555618120179245,
+  "max_abs_te_probs_rf_diff": 2.220446049250313e-16,
+  "inner_logloss_abs_diffs": {
+    "LogisticRegression": 0.0,
+    "RandomForest": 0.0,
+    "HistGradientBoosting": 0.0,
+    "MLP": 0.0
+  },
+  "elapsed_s": 127.78,
+  "status": "WARN"
+}

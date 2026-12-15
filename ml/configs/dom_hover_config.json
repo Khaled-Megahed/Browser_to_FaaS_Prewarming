@@ -1,0 +1,61 @@
+{
+  "experiment_name": "dom_hover_only_nested_lopo",
+  "stage": "Stage 1 - Step 3",
+  "canonical_paths": {
+    "out_remote_dir": "../data/processed_dataset",
+    "remote_data_dir": "../data/raw_sessions",
+    "ml_root": "../ml/source",
+    "ablation_audit_dir": "../experiments/feature_ablation",
+    "official_eval_dir": "../experiments/baseline",
+    "output_dir": "../experiments/dom_hover",
+    "python_executable": "python"
+  },
+  "protocol": {
+    "outer_folds": 22,
+    "inner_folds": 3,
+    "seed": 42,
+    "t_hover_grid_ms": [
+      0,
+      50,
+      100,
+      200,
+      300,
+      500
+    ],
+    "primary_w": 4.0,
+    "keep_alive_ms": 90000.0,
+    "max_warm": 2,
+    "horizon_ms": 5000.0,
+    "dedup_window_ms": 300.0,
+    "rtt_ms": 0.0,
+    "tie_break_rule": [
+      "max score_w4 (atol=1e-9)",
+      "min issues_wasted",
+      "max t_hover_ms"
+    ],
+    "edge_only_primary": false
+  },
+  "statistical_design": {
+    "test": "two-sided paired Wilcoxon signed-rank across N=22 participants",
+    "bootstrap_resamples": 5000,
+    "bootstrap_seed": 42,
+    "primary_endpoint": "op_90s_mean_saved_ms",
+    "secondary_endpoints": [
+      "op_90s_cold_recall_pct",
+      "op_90s_precision_pct",
+      "op_90s_issues_wasted",
+      "acc_strict_next_5s_cold_recall_pct",
+      "acc_strict_next_5s_ready_cold_recall_pct"
+    ],
+    "correction_primary": "Holm-Bonferroni (also reporting Bonferroni)",
+    "principal_comparisons_m3": [
+      "DOM_Hover_Only vs Full_99_RF",
+      "DOM_Hover_Only vs Rule_Baseline",
+      "DOM_Hover_Only vs Markov_Nested"
+    ],
+    "secondary_comparisons_m2": [
+      "DOM_Hover_Only vs NoKinematics_RF",
+      "DOM_Hover_Only vs ASIP_Nested"
+    ]
+  }
+}

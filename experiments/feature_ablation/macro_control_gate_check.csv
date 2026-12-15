@@ -1,0 +1,14 @@
+metric,official,sk161_full99,delta,tolerance,status
+Selected RF folds (out of 22),22.0,22.0,0.0,0.0,PASS
+Top-1 Accuracy,0.5874,0.5874,0.0,0.002,PASS
+8-fn Macro-F1,0.4333,0.4333,0.0,0.002,PASS
+8-fn Macro OvR AP,0.4548,0.4548,0.0,0.002,PASS
+Log-loss (clip 1e-6),1.081,1.081,0.0,0.002,PASS
+Log-loss (raw),1.0855,1.0855,0.0,0.003,PASS
+Top-label ECE (15-bin),0.023,0.023,0.0,0.002,PASS
+90s Operational Recall (%),82.6,82.6,0.0,1.5,PASS
+90s Precision (%),81.8,81.8,0.0,1.5,PASS
+90s Wasted Prewarms,40.0,40.0,0.0,3.0,PASS
+90s Mean Saved / Cold (ms),1463.8,1463.8,0.0,25.0,PASS
+90s p95 Latency (ms),1915.0,1915.0,0.0,50.0,PASS
+Strict 5s Cold Recall (%),30.3,30.3,0.0,1.5,PASS

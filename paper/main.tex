@@ -1,0 +1,848 @@
+% Stage 1 Final Revised Manuscript (incorporating Steps 2-7 frozen evidence)
+% IEEEtran conference format | Shadow Mode trace-driven evaluation
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+% Help TeX balance line spacing in narrow IEEE columns.
+\setlength{\emergencystretch}{3em}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{./}{figures/}}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Browser-Side Interaction and Context Signals for Proactive FaaS Prewarming: A Trace-Driven Evaluation}
+
+\author{\IEEEauthorblockN{Khaled Mohamed Taha}
+\IEEEauthorblockA{\textit{Department of Computer Science} \\
+\textit{Mansoura University}\\
+Mansoura, Egypt \\
+khaled00megahed@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Cold-start latency degrades interactive Function-as-a-Service (FaaS) web applications, yet reviewed server-side and page-level prewarming policies leave intra-page user behavior unobserved until an HTTP request arrives. While prior browser interaction and prefetching studies exploit mouse trajectories, DOM click histories, pan/zoom actions, or budget-aware hints for UI prediction and read-only content fetching, little participant-held-out evidence evaluates how multi-signal browser interaction and application-context features anticipate backend FaaS entrypoints under container startup deadlines, constrained speculative slots ($\text{maxWarm}=2$), and varying keep-alive windows ($15$--$90\text{ s}$). We collected Shadow Mode telemetry from $22$ participants on a deployed eight-function bookstore application whose handlers ran locally in the browser ($81{,}228$ raw samples, $74{,}226$ boundary-clean eligible samples, $99$ viewport-normalized features, and $691$ deduplicated invocations). Across $22$-fold Nested Leave-One-Participant-Out evaluation in a trace-driven simulator ($1800$--$2500\text{ ms}$ configured cold starts, $256\text{ MB}$ uniform tier, $W=4.0$), Random Forest is selected in $22/22$ folds ($0.5874$ Top-1 accuracy, $0.4333$ $8$-function Macro-F1, $1.0810$ clipped log-loss). At $90\text{ s}$ keep-alive, it achieves $82.6\%$ operational recall ($180/218$), $81.8\%$ precision ($40$ unused prewarms), $1463.8\text{ ms}$ mean simulated latency saved, and $1915.0\text{ ms}$ p95 latency ($30.3\%$ strict $5\text{ s}$ coverage; $62.8\%$ retention hits $>5\text{ s}$). Compared to a deterministic \textit{DOM-Hover-Only} heuristic ($T_{\text{hover}}=0\text{ ms}$, $83.0\%$ recall, $85.8\%$ precision, $1265.2\text{ ms}$ saved), multi-signal ML adds $+197.8\text{ ms/cold}$ ($p_{\text{Holm}}=0.0038$) by initiating prewarms prior to hover entry. Against Server-Side Markov, the $90\text{ s}$ latency difference ($+139.3\text{ ms}$) is not Bonferroni-significant ($p_{\text{Bonf}}=0.1172$), whereas tightening keep-alive to $15\text{ s}$ drops Markov and ASIP recall below $47\%$ while exposing significant ML gains ($+432.6\text{ ms/cold}$ vs.\ Markov, $p_{\text{Holm}}=2.0\times 10^{-5}$), with DOM-Hover requiring $27.0\%$ less configured memory-time at $15\text{ s}$. Across $242$ outer ablation folds, pure kinematics perform poorly ($0.1180$ F1), removing dynamic kinematics causes no significant $15$--$90\text{ s}$ latency drop ($p_{\text{Holm}} \ge 0.566$), and static DOM proximity, hover dwell, and application context play complementary roles. All findings reflect offline simulation on one desktop bookstore application; live browser inference and live FaaS cluster execution remain future work.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Serverless computing, Function-as-a-Service, proactive prewarming, browser interaction signals, context-aware prediction, cold-start latency.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Serverless computing, realized through Function-as-a-\allowbreak Service (FaaS) platforms such as AWS Lambda, Knative, and Apache OpenWhisk, provides elastic scaling and fine-\allowbreak grained billing by terminating idle function containers during inactive periods. For interactive web applications, however, scaling to zero introduces \textit{cold-start latency}: allocating a container, initializing the language runtime, and loading application dependencies can add hundreds of milliseconds to several seconds before the first response is returned \cite{shahrad2020serverless}. In multi-page storefronts where distinct user actions invoke separate backend handlers (such as catalog browsing, search, reviews, shopping cart, and checkout), sporadic cold starts directly elevate tail latency.
+
+Addressing this latency penalty requires distinguishing five related problem spaces: (i) \textit{browser interaction prediction}, which forecasts imminent clicks from past mouse movements and activity history \cite{kwok2018every}; (ii) \textit{page navigation prediction}, which predicts the next visited URL from browsing and DOM click sequences \cite{joo2019webprofiler}; (iii) \textit{user-driven and budget-constrained prefetching}, which fetches read-only data tiles or network content ahead of demand using pan/zoom interaction models or resource cost--benefit budgets \cite{battle2016forecache, higgins2012imp}; (iv) \textit{serverless function prewarming}, which initializes an idle backend execution container prior to invocation without executing side-effecting business logic \cite{shahrad2020serverless, persson2023asip}; and (v) \textit{speculative execution}, which runs application logic ahead of confirmation and must handle state rollback. Unlike one-shot read-only content prefetching, a mispredicted FaaS prewarm must avoid executing state-changing endpoints (such as cart or checkout mutations), must clear multi-second container startup deadlines ($1.8$--$2.5\text{ s}$ here), and locks configured container capacity across the platform's keep-alive interval, amplifying autoscaling churn \cite{kondrashov2025high}.
+
+In the FaaS literature reviewed here, cold-start mitigators operate primarily on server-side invocation traces or at coarse client granularity. Keep-alive caching and placement policies adjust container retention or node selection using historical inter-arrival times, invocation frequency, initialization cost, or per-minute concurrency \cite{shahrad2020serverless, fuerst2021faascache, roy2022icebreaker}. Server-side predictors forecast demand from co-invoked functions, invocation pattern classes, arrival time series, or reinforcement-learning timeout control \cite{karamzadeh2024lightweight, lee2024spes, nguyen2024holistic, vahidinia2023mitigating}. On the client side, ASIP \cite{persson2023asip} polls aggregated per-page user counts to drive provisioned concurrency, while Ademola \cite{ademola2024edge} simulates mobility geofences at the edge. Because these server-side and coarse client approaches act on post-arrival logs, route aggregates, or geographic zones rather than intra-page UI events, they do not capture \textit{pre-click, intra-page user behavior and client application state} prior to HTTP emission---leaving first-visit entries, tab switches, and opportunistic actions unobserved.
+
+Inside a browser session, multiple observable signals evolve seconds before a click crosses the network: pointer position and movement trajectories \cite{kwok2018every}, DOM click and navigation context \cite{joo2019webprofiler}, pointer-to-DOM target proximity and alignment, native hover dwell, scroll state, active route templates, and form, cart, or search state. Rather than claiming general psychological intent inference, we formulate a strictly operational target---\textit{next-function invocation intent}: predicting $y_t \in \{\texttt{none}\} \cup \mathcal{F}$, the backend FaaS handler that will next be invoked strictly within $(t, t + 5000\text{ ms}]$. Combining interaction geometry with application context motivates four explicit research questions (RQ1--RQ4):
+\begin{itemize}
+    \item \textbf{RQ1 (Prediction Quality and Horizon Separation):} Can multi-signal browser interaction and context features predict upcoming FaaS function invocations within $5\text{ s}$ under strict Nested Leave-One-Participant-Out (LOPO) evaluation, and how much of operational cold-start mitigation comes from short-horizon prediction ($\le 5\text{ s}$) versus warm-pool retention ($> 5\text{ s}$)?
+    \item \textbf{RQ2 (Signal-Group Contributions):} What are the distinct predictive and operational contributions of pointer kinematics, static DOM geometry, hover dwell, and application/route/scroll context?
+    \item \textbf{RQ3 (Baseline Comparison):} Does multi-signal browser ML improve latency savings and speculative waste over a deterministic DOM-hover heuristic ($T_{\text{hover}}=0\text{ ms}$), a kinematic Rule baseline, Server-Side Markov transitions, and Page-Level ASIP (plus secondary Cost-Aware utility gating)?
+    \item \textbf{RQ4 (Keep-Alive Retention Sensitivity):} How does tightening keep-alive retention from $90\text{ s}$ down to $15\text{ s}$ reshape recall, latency savings, strict $5\text{ s}$ coverage, and configured memory-time cost ($\text{MB}\cdot\text{s}$)?
+\end{itemize}
+
+To maintain methodological transparency, we separate three layers throughout this paper: (1) a \textit{conceptual deployment architecture} in which a browser runtime transmits compact prewarm hints to a FaaS control plane; (2) the \textit{implemented study components}, comprising a deployed eight-function bookstore web application running logical storefront handlers locally in Shadow Mode while uploading telemetry to a Node.js HTTP collector, paired with an offline Python feature-extraction, Nested LOPO, and trace-driven simulation stack; and (3) the \textit{simulated evaluation components}, including prewarm dispatch, configured cold-start durations ($1800$--$2500\text{ ms}$), uniform $256\text{ MB}$ capacity, simulated network round-trip times (RTTs), and keep-alive parameter regimes ($15$--$300\text{ s}$). No live ML inference was run in the browser and no prewarm requests were dispatched to a live Knative or OpenWhisk cluster.
+
+\textbf{Contributions.} Within this offline trace-driven scope, this paper makes four contributions:
+\begin{itemize}
+    \item \textbf{Multi-Signal Browser Representation and Boundary-Clean Dataset:} We engineer $99$ viewport-normalized features projecting top-$5$ DOM target geometry, hover dwell, pointer kinematics, scroll dynamics, and application/route state onto eight logical FaaS handlers across $22$ participants ($81{,}228$ raw samples, $74{,}226$ boundary-clean eligible samples, $691$ deduplicated requests), verifying exact JS--Python row-by-row parity for the deterministic Rule Baseline.
+    \item \textbf{Horizon-Decomposed Evaluation and Deterministic DOM-Hover Benchmarking:} Under strict $22$-fold Nested LOPO ($90\text{ s}$ keep-alive, $W=4.0$, $\text{maxWarm}=2$), Random Forest ($22/22$ folds) achieves $82.6\%$ recall and $1463.8\text{ ms}$ mean simulated savings, outperforming deterministic \textit{DOM-Hover-Only} ($83.0\%$ recall, $85.8\%$ precision, $1265.2\text{ ms}$ saved) by $+197.8\text{ ms/cold}$ ($p_{\text{Holm}}=0.0038$) via pre-hover readiness margin rather than higher hit rate, while clearly separating strict $5\text{ s}$ accepted coverage ($30.3\%$) and full readiness ($9.2\%$) from retention hits ($62.8\%$).
+    \item \textbf{Keep-Alive Retention Unmasking ($15\text{--}90\text{ s}$):} Across both Fixed-$218$ ($n=218$) and Full Trace Replay ($n=450$ at $15\text{ s}$) views, shortening retention exposes severe degradation in event-triggered Markov ($66.5\% \rightarrow 46.4\%$ recall) and ASIP ($63.8\% \rightarrow 40.0\%$), whereas continuous browser ML maintains $83.6\%$ recall and grows its Markov latency edge from $+139.3\text{ ms}$ ($p_{\text{Bonf}}=0.1172$, not significant at $90\text{ s}$) to $+432.6\text{ ms}$ ($p_{\text{Holm}}=2.0\times 10^{-5}$ at $15\text{ s}$), while \textit{DOM-Hover-Only} uses $27.0\%$ less configured memory-time at $15\text{ s}$.
+    \item \textbf{$242$-Fold Signal-Mechanism Ablations and Cost-Aware Audit:} Combining $154$ macro-ablation folds and $88$ targeted DOM/Hover folds (separating \textit{SelectedML} and \textit{RF\_Only}), we show that pure kinematics fail ($0.1180$ F1), removing dynamic kinematics causes no significant $15$--$90\text{ s}$ latency penalty ($p_{\text{Holm}} \ge 0.566$), static DOM proximity and hover dwell play complementary roles, application context sharpens calibration and curbs $15\text{ s}$ waste, and Cost-Aware utility gating shows no significant advantage over fixed thresholding under uniform memory ($p=0.3720$).
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related_work}
+
+Proactive cold-start mitigation from browser-observable signals intersects four areas covered by our $15$-study literature corpus: browser interaction prediction, user-driven budget-constrained prefetching, serverless prewarming and keep-alive caching (both server-side and client-informed), and cold-start surveys and production workload characterization. For completeness, we explicitly distinguish two non-peer-reviewed student theses \cite{persson2023asip, ademola2024edge} and an arXiv preprint \cite{kondrashov2025high} from the $12$ peer-reviewed studies.
+
+\subsection{Browser Interaction Prediction and User-Driven Prefetching}
+\label{sec:rw_intent}
+
+Cursor trajectories and UI event histories can anticipate user actions before discrete clicks complete. Kwok et al.\ \cite{kwok2018every} trained a dual-stream LSTM on past mouse movements and activity history across crowdsourcing and web-search tasks ($90\%/10\%$ random train/test split), achieving $71.2\%$ and $76.5\%$ next-interaction accuracy (over $70\%$ at $0.5\text{ s}$ lookahead, declining through $2.5\text{ s}$, plus $86.5\%$ in a separate non-intentional click detection pilot). Joo and Lee \cite{joo2019webprofiler} proposed WebProfiler, combining in-app DOM click events with a GRU navigation model on $10$-user traces (improving average F-measure by $13.7\%$ and reaching $0.798$ top-$3$ accuracy on the top $200$ URLs). Neither work maps heterogeneous UI targets onto stateful backend FaaS functions, evaluates realized lead time against container initialization deadlines, or accounts for idle container memory waste.
+
+Client interaction models have also been paired with explicit resource constraints in speculative prefetching. Battle et al.\ \cite{battle2016forecache} (ForeCache) combined SVM interaction-phase classification over pan/zoom actions with Markov and data-feature recommenders to prefetch 2D data tiles within a bounded cache, cutting user-study latency by roughly $5.3\times$ ($984\text{ ms}$ to $185\text{ ms}$). Higgins et al.\ \cite{higgins2012imp} (IMP) gated mobile network prefetches using application hints and empirical hit rates against cellular data and battery budgets, speeding email and news fetches by $2$--$8\times$ and $2$--$6\times$, respectively. Crucial operational differences separate read-only content prefetching from proactive FaaS prewarming: prefetching transfers idempotent GET payloads or data tiles whose misprediction incurs a transient bandwidth or energy cost, whereas FaaS prewarming must initialize isolated runtime containers without executing side-effecting handlers, must clear multi-second startup deadlines ($1.8$--$2.5\text{ s}$), and locks configured container capacity across multi-second keep-alive windows ($15$--$90\text{ s}$).
+
+\subsection{Server-Side and Client-Informed FaaS Cold-Start Mitigation}
+\label{sec:rw_serverless}
+
+\textbf{Reactive Caching and Time-Series Cloud Policies.} Provider-side trace characterizations by Shahrad et al.\ \cite{shahrad2020serverless} revealed heavy-\allowbreak tailed Azure Functions arrivals and proposed hybrid inter-\allowbreak arrival histogram keep-alive and ARIMA prewarming policies. Fuerst and Sharma \cite{fuerst2021faascache} (FaasCache) formulated container eviction as Greedy-\allowbreak Dual caching weighted by frequency, memory, and initialization cost. Basu Roy et al.\ \cite{roy2022icebreaker} (IceBreaker) paired FFT-based per-\allowbreak minute concurrency forecasting with heterogeneous node placement. Lee et al.\ \cite{lee2024spes} (SPES) classified per-\allowbreak function invocation patterns for differentiated eviction while assuming instantaneous startup, Nguyen \cite{nguyen2024holistic} applied temporal convolutional arrival forecasting at $5$--$15\text{ min}$ horizons, and Vahidinia et al.\ \cite{vahidinia2023mitigating} combined reinforcement learning idle timeouts with LSTM pool sizing on OpenWhisk. Quantifying scaling costs in Knative, Kondrashov et al.\ \cite{kondrashov2025high} (arXiv preprint) reported substantial CPU churn and $2$--$10\times$ excess allocated memory under reactive autoscaling.
+
+\textbf{Co-Invocation Prediction on Server-Side Traces.} Moving beyond single-function inter-arrival histories, Karamzadeh and Shameli-Sendi \cite{karamzadeh2024lightweight} paired Kata lightweight VMs on Knative with a six-model ensemble that predicts upcoming calls from the same owner's other functions across $5\text{ min}$ windows (reducing cold starts by $83$--$92\%$ in $200$-call tests, though wasted memory and container boot times were not reported). Like other cloud-side forecasters, such co-invocation predictors trigger only \textit{after} an upstream request reaches the platform and therefore lack visibility into pre-click, intra-page actions initiated inside the browser.
+
+\textbf{Client-Informed FaaS Prewarming.} Within the reviewed corpus, two non-peer-\allowbreak reviewed theses explore coarse client context for FaaS warming. Persson and Branth Sj{\"o}berg \cite{persson2023asip} (BSc thesis, ASIP) polled per-\allowbreak page user counts every $15\text{ s}$ to warm AWS Lambda via a page-to-\allowbreak function probability matrix, trading substantial always-\allowbreak warm overhead for lower tail latency due to route-\allowbreak level polling granularity. Ademola \cite{ademola2024edge} (MSc project) simulated mobility geofence warming in iFogSim using taxi GPS and Azure traces under synthetic $2\text{ s}$ delays without browser interaction or live FaaS execution.
+
+\textbf{Orthogonality to Loading-Time Optimizations.} As surveyed by Ghorbian and Ghobaei-Arani \cite{ghorbian2024survey}, runtime optimizations such as microVMs, snapshot restoration, and checkpoint/restore shorten the underlying cold-start duration $L_{\text{cold}}$. Proactive browser prediction is complementary: smaller $L_{\text{cold}}$ relaxes the lead time required for full readiness prior to a click.
+
+\begin{table*}[t]
+\centering
+\caption{Comparative Positioning of Prior Studies Against This Trace-Driven Interaction-and-Context Evaluation.}
+\label{tab:related_work}
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllllll}
+\toprule
+\textbf{Study} & \textbf{Signal Used} & \textbf{Decision Location} & \textbf{Target Prepared} & \textbf{Lead Time / Deadline?} & \textbf{Cost / Budget?} & \textbf{Evaluation Basis} \\
+\midrule
+Kwok et al.\ \cite{kwok2018every} (IUI '18) & Mouse trajectories \& history & Client / offline model & Next UI click & Partial ($0.5$--$2.5\text{ s}$; no FaaS) & No & User study, offline \\
+WebProfiler \cite{joo2019webprofiler} (Access '19) & DOM clicks \& navigations & Client trace $\rightarrow$ GRU & Next navigated URL & No & No & Offline user traces \\
+ForeCache \cite{battle2016forecache} (SIGMOD '16) & Pan/zoom \& data features & Middleware layer & 2D array data tiles & No & Partial (cache cap) & User study + array backend \\
+IMP \cite{higgins2012imp} (MobiSys '12) & App hints \& hit rates & Mobile client library & Network objects & No & Yes (battery/data) & Live mobile apps \& traces \\
+\midrule
+ASIP \cite{persson2023asip} (BSc '23)$^\star$ & Per-page user counts & External polling loop & Lambda prov.\ conc. & No (omits timing) & No (fixed thresh.) & AWS Lambda user study \\
+Ademola \cite{ademola2024edge} (MSc '24) & GPS mobility \& geofences & Edge scheduler & Edge FaaS containers & No (fixed sim.\ delay) & Partial (sim.\ metric) & iFogSim simulation only \\
+FaasCache \cite{fuerst2021faascache} (ASPLOS '21) & Recency, freq., init cost & Cloud node (eviction) & Keep-alive warm pool & No (reactive) & Yes (memory cap) & Azure trace + OpenWhisk \\
+IceBreaker \cite{roy2022icebreaker} (ASPLOS '22) & Coarse concurrency & Cloud cluster scheduler & Hetero.\ warm pods & No (coarse slots) & Yes (node cost) & OpenWhisk + Azure traces \\
+Karamzadeh \cite{karamzadeh2024lightweight} (JNCA '24) & Co-function calls & Cloud gateway & Pre-invoked Kata VMs & No (coarse buckets) & No (unreported) & Knative + Kata \\
+SPES \cite{lee2024spes} (ICDE '24) & Invocation classes \& co-occ. & Cloud provisioner & Preloaded/evicted slots & No (assumes uniform) & Yes (wasted mem.) & Azure trace simulation \\
+Nguyen \cite{nguyen2024holistic} (FGCS '24) & Arrival time series & Cloud TCN forecaster & Conceptual policy & No (multi-min.) & No (unimplemented) & Offline cloud traces \\
+Vahidinia \cite{vahidinia2023mitigating} (IoTJ '23) & Inter-arrival \& load & Cloud RL + LSTM & Timeout \& pool size & No & Partial (idle timeout) & OpenWhisk (synth.\ calls) \\
+Shahrad et al.\ \cite{shahrad2020serverless} (ATC '20) & Inter-arrival histograms & Cloud resource manager & Prewarm \& KA window & Partial (IT window) & Yes (mem.\ waste) & Azure trace + OpenWhisk \\
+\midrule
+\textbf{This Study} & \textbf{DOM geom., hover, app} & \textbf{Shadow Mode telemetry} & \textbf{Simulated FaaS} & \textbf{Yes (sim.\ RTT-adj.} & \textbf{Yes ($\text{maxWarm}=2$,} & \textbf{$22$-user Shadow Mode} \\
+ & \textbf{context, scroll, kinematics} & \textbf{$\rightarrow$ offline Nested LOPO} & \textbf{warm pool (config.)} & \textbf{lead time vs.\ $L_{\text{cold}}$)} & \textbf{config.\ $\text{MB}\cdot\text{s}$, $W$)} & \textbf{+ $15$--$90\text{ s}$ replay \& ablations} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize $^\star$Adapted as our Page-Level (ASIP-style) Nested LOPO baseline. Kondrashov et al.\ \cite{kondrashov2025high} (arXiv preprint quantifying Knative autoscaling overhead) and Ghorbian and Ghobaei-Arani \cite{ghorbian2024survey} (cold-start survey taxonomy) provide empirical and structural framing rather than prewarming systems and are omitted from system rows ($13$ systems + $2$ framing works $= 15$ references).}
+\end{table*}
+
+Table~\ref{tab:related_work} positions our work across these $15$ studies. Prior browser interaction predictors \cite{kwok2018every, joo2019webprofiler} and user-driven prefetchers \cite{battle2016forecache, higgins2012imp} target UI clicks, next-URL navigation, or read-only content transfers rather than FaaS container warm pools under multi-second startup deadlines. Conversely, the reviewed cloud-side FaaS mitigators \cite{shahrad2020serverless, fuerst2021faascache, roy2022icebreaker, karamzadeh2024lightweight, lee2024spes, nguyen2024holistic, vahidinia2023mitigating} rely on post-arrival invocation logs or cluster state, while the reviewed client-informed theses rely on $15\text{ s}$ route-level polling \cite{persson2023asip} or simulated mobility geofences \cite{ademola2024edge}. We address this gap within our trace-driven evaluation by comparing multi-signal browser ML against a deterministic DOM-hover heuristic, a kinematic Rule baseline, Server-Side Markov, and Page-Level ASIP under participant-held-out evaluation across $15$--$90\text{ s}$ keep-alive regimes and $242$ outer ablation folds.
+
+\section{System Design and Methodology}
+\label{sec:methodology}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.55cm,
+    box/.style={
+        rectangle, rounded corners=3pt, draw=black!75, thick,
+        align=center, font=\footnotesize, minimum height=1.35cm, text width=2.85cm, fill=white
+    },
+    implbox/.style={box, fill=blue!7},
+    offbox/.style={box, fill=teal!7},
+    propbox/.style={box, draw=black!50, dashed, fill=gray!8, text=black!75},
+    arrow/.style={-{Stealth[length=2.4mm, width=1.8mm]}, thick, draw=black!80},
+    darrow/.style={-{Stealth[length=2.4mm, width=1.8mm]}, thick, dashed, draw=black!55}
+]
+
+\node[implbox] (tel) {\textbf{1. Browser Telemetry}\\(Implemented, Shadow Mode)\\Bookstore SPA (local fns);\\DOM geom., DOM hover,\\scroll, route, kinematics};
+\node[offbox, right=1.55cm of tel] (feat) {\textbf{2. Boundary Audit \& Features}\\(Offline Python)\\$t \le t_{\text{end}}$ filter, $5000\text{ ms}$\\labels, right-censoring,\\$99$ normalized features};
+\node[offbox, right=of feat] (ml) {\textbf{3. Nested LOPO \& Ablations}\\(Offline Python)\\$22$-fold outer / $3$-fold inner\\$4$-model CV + DOM-Hover\\+ $242$-fold signal ablations};
+\node[offbox, right=of ml] (sim) {\textbf{4. Trace-Driven Simulator}\\(Offline Evaluation)\\RF, DOM-Hover, Markov, ASIP,\\Rule; config.\ $L_{\text{cold}}$, $256\text{ MB}$,\\$\text{maxWarm}=2$, $15$--$90\text{ s}$ KA};
+\node[propbox, right=2.05cm of sim] (fut) {\textbf{5. Live FaaS Control Plane}\\(Proposed / Not Evaluated)\\Future in-browser ML hints\\over network RTT to\\Knative / OpenWhisk};
+
+\draw[arrow] (tel) -- node[above=2pt, font=\scriptsize, fill=white, inner sep=1.5pt, rounded corners=1pt] {Logged} node[below=2pt, font=\scriptsize, fill=white, inner sep=1.5pt, rounded corners=1pt] {traces} (feat);
+\draw[arrow] (feat) -- (ml);
+\draw[arrow] (ml) -- (sim);
+\draw[darrow] (sim) -- node[above=2pt, font=\scriptsize, text=black!65, fill=white, inner sep=1.5pt, rounded corners=1pt] {Conceptual} node[below=2pt, font=\scriptsize, text=black!65, fill=white, inner sep=1.5pt, rounded corners=1pt] {future path} (fut);
+
+\begin{scope}[on background layer]
+    \node[draw=blue!55, solid, thick, rounded corners=4pt, fill=blue!2,
+          inner sep=6pt, fit=(tel),
+          label={[font=\scriptsize\bfseries, text=blue!70!black]above:Implemented Live Collection}] {};
+    \node[draw=teal!60, solid, thick, rounded corners=4pt, fill=teal!2,
+          inner sep=6pt, fit=(feat) (ml) (sim),
+          label={[font=\scriptsize\bfseries, text=teal!70!black]above:Implemented Offline Pipeline \& Trace-Driven Evaluation}] {};
+    \node[draw=black!45, dashed, thick, rounded corners=4pt, fill=gray!4,
+          inner sep=6pt, fit=(fut),
+          label={[font=\scriptsize\bfseries, text=black!60]above:Conceptual Future Deployment}] {};
+\end{scope}
+
+\end{tikzpicture}%
+}
+\caption{System and evaluation workflow distinguishing implemented components from conceptual deployment. Browser interaction and context telemetry is collected in Shadow Mode on a deployed eight-function bookstore web application (whose logical handlers execute locally in the browser) without issuing live prewarm requests; feature extraction ($99$ features), Nested LOPO model training, $242$ outer ablation folds, deterministic DOM-Hover evaluation, and $15$--$90\text{ s}$ policy replay execute offline in a trace-driven simulator using configured cold-start parameters. Direct browser-to-FaaS prewarm dispatch (Stage~5, dashed) is a proposed future deployment path and was not evaluated on a live FaaS cluster.}
+\label{fig:arch}
+\end{figure*}
+
+Fig.~\ref{fig:arch} separates the implemented experimental workflow from the conceptual deployment architecture. Browser interaction telemetry is collected in Shadow Mode on a deployed web application with browser-local storefront handlers; all subsequent boundary filtering, feature extraction, Nested LOPO training, and prewarming policy evaluations run offline in Python using a trace-driven serverless simulator.
+
+\subsection{Testbed, Shadow Mode Collection, and Boundary-Clean Audit}
+\label{sec:meth_testbed}
+
+\textbf{Bookstore Testbed and Configured Cold Starts.} We deployed an interactive eight-function e-commerce bookstore web application (\textit{Al-Warraq}, $80$ catalog items) covering landing, catalog browsing, search, item detail, reviews, cart, checkout, and order confirmation workflows to collect realistic interaction telemetry. In Shadow Mode (\texttt{mode = 'shadow'}), all eight logical storefront functions execute locally in the browser using JavaScript, static catalog data (\texttt{data.js}), and \texttt{localStorage}, without issuing HTTP requests to a deployed FaaS backend; the accompanying Node.js \texttt{node:http} server serves static assets and stores NDJSON telemetry chunks rather than acting as a FaaS execution platform. Interactive DOM elements are statically annotated with their logical target function identifiers in a per-session DOM target map. Table~\ref{tab:functions} lists the eight logical functions, their route contexts, and their \textit{configured simulator cold-start durations} ($1800$--$2500\text{ ms}$) under a uniform $256\text{ MB}$ memory tier. These cold-start values are representative simulator parameters rather than measurements from a deployed FaaS platform.
+
+\begin{table}[t]
+\centering
+\caption{Logical Serverless Functions, Route Contexts, and Configured Simulator Cold-Start Durations ($256\text{ MB}$ Uniform Tier).}
+\label{tab:functions}
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llc}
+\toprule
+\textbf{Function} & \textbf{Primary Route / Interaction Context} & \textbf{Config.\ Cold Start (ms)} \\
+\midrule
+\texttt{fn-home} & Landing page (\texttt{/}) and home navigation & 1800 \\
+\texttt{fn-catalog} & Catalog listing (\texttt{/books}) & 2000 \\
+\texttt{fn-search} & Search bar query and results (\texttt{/search}) & 2400 \\
+\texttt{fn-book} & Book detail view (\texttt{/book/:id}) & 1900 \\
+\texttt{fn-reviews} & Customer reviews tab (\texttt{/book/:id/reviews}) & 1900 \\
+\texttt{fn-cart} & Shopping cart view (\texttt{/cart}) & 1800 \\
+\texttt{fn-checkout} & Checkout workflow (\texttt{/checkout}) & 2100 \\
+\texttt{fn-invoice} & Order confirmation and receipt (\texttt{/order/:id}) & 2500 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Shadow Mode Telemetry Collection.} Of $37$ raw recorded remote session files, $22$ valid participant sessions were retained ($81{,}228$ interaction samples); $14$ sessions were marked invalid due to incomplete task protocols (all $14$ lacked \texttt{session\_end} and completed fewer than three tasks, with overlapping flags for under $1\text{ min}$ of active task time in $5$, touch input in $2$, and tab hiding $> 60\text{ s}$ in $1$), and $1$ additional session (\texttt{RLBB7CHB}) was excluded as a researcher deployment test run. The $22$ retained participants completed end-to-end browsing, search, cart, and checkout tasks on personal laptops without synthetic pointer scripting. At session start ($t=0$), participants declared their pointing device (\texttt{declared\_device}): $8$ used an external mouse and $14$ used a laptop touchpad. (A post-hoc heuristic \texttt{input\_device} label yielding $5$ mouse and $17$ touchpad sessions is retained only for exploratory verification.) The browser collector ran strictly in \textit{Shadow Mode} using \texttt{setInterval} (rather than \texttt{requestAnimationFrame}) with configured sampling intervals of \texttt{sampleMs = 25 ms} ($40\text{ Hz}$ active target) and \texttt{idleSampleMs = 500 ms} ($2\text{ Hz}$ idle target). Across the $81{,}228$ recorded samples ($22$ initial $\Delta t = 0$ samples), measured active intervals ($0 < \Delta t < 200\text{ ms}$, $72{,}678$ samples) had a median of $25.1\text{ ms}$ ($\approx 39.8\text{ Hz}$; per-participant effective active rate $37.9$--$40.0\text{ Hz}$, median $39.8\text{ Hz}$), and idle/gap intervals ($\Delta t \ge 200\text{ ms}$, $8{,}528$ samples) had a median of $500.5\text{ ms}$ ($\approx 2.0\text{ Hz}$); a $25\text{ Hz}$ threshold (\texttt{LOW\_HZ\_THRESHOLD}) served solely as a minimum session-quality audit check rather than the configured sampling rate. At each tick, the collector logged pointer coordinates, velocities, heading angle, scroll velocity and depth, native browser DOM hover dwell (\texttt{dom\_hover\_id} and \texttt{dom\_hover\_ms}, updated via \texttt{mouseover}, \texttt{mouseleave}, route resets, and scroll-synchronized updates \texttt{syncScrollHover} in \texttt{hover.js}), active route template, form/search state, and distances and cosine alignments to the five nearest interactive DOM targets, while never transmitting live prewarm hints to a FaaS backend. Across the $81{,}228$ raw samples, \texttt{dom\_hover\_id} is non-empty on $28{,}290$ rows: $27{,}026$ rows map 1-to-1 onto the $304$ interactive DOM element IDs associated with the eight FaaS functions ($0$ multi-function conflicts), while $1{,}264$ rows hover non-FaaS controls lacking a \texttt{data-fn} mapping. Restricting target-map lookup causally to entries present at or before $t_{\text{ms}}$ produces $0$ causal misses and $0$ causal mismatches across all $81{,}228$ samples.
+
+\textbf{Boundary-Clean Data Preparation (\texttt{Audit v3.4.1-\allowbreak boundary-\allowbreak clean}).} Before model training, we audited all event logs against each session's declared termination timestamp ($t_{\text{end}}$) to eliminate temporal boundary artifacts (run signature \texttt{19457212\allowbreak d1d86e91}):
+\begin{itemize}
+    \item \textit{Post-Session Event Removal:} Exactly $209$ events recorded strictly after $t_{\text{end}}$ were removed across all sessions, reducing deduplicated function requests (300\,ms deduplication window) from $694$ to $691$ ($473$ already-\allowbreak warm and $218$ cold requests under the default $90\text{ s}$ keep-alive window: $22$ session-\allowbreak opening \texttt{fn-home} requests occurring before the first pointer sample, $89$ genuine motion-\allowbreak preceded requests, and $107$ zero-motion requests; under the legacy \texttt{is\_\allowbreak zero\_\allowbreak motion\_\allowbreak click} flag, the $22$ pre-sample opening calls defaulted to \texttt{0} via the \texttt{endIdx < 0} branch of \texttt{isZero\allowbreak MotionAt()}, combining them with the $89$ motion-\allowbreak preceded calls into $111$ non-zero-\allowbreak motion cold requests).
+    \item \textit{Boundary-Corrected Labeling and Right-Censoring:} Each sample at time $t \le t_{\text{end}}$ is labeled with the next deduplicated function invocation occurring strictly within $(t, t + 5000\text{ ms}]$ and inside the session boundary ($t_{\text{req}} \le t_{\text{end}}$), or \texttt{none} otherwise. Removing post-session invocations changed exactly $37$ labels ($0.046\%$ of $81{,}228$ samples), all belonging to participant \texttt{RZKY45UY}: their previous target (\texttt{fn-catalog}) originated from a post-session invocation and was reclassified to \texttt{none} with \texttt{right\_censored} status (\texttt{label\_valid = 0}), reducing clean training-eligible samples from $74{,}263$ to $74{,}226$. All $99$ extracted features remained numerically identical across all $81{,}228$ samples.
+    \item \textit{Task-Overlay Isolation and Visibility Censoring:} Samples recorded while interacting with the study task overlay (\texttt{is\_task\_ui = 1}) are excluded from training eligibility and suppressed during replay. One in-session unclosed tab-visibility \texttt{hidden} interval was right-censored at $t_{\text{end}}$ rather than using post-session visibility events or discarding the session. All page-entry timestamps used by the ASIP baseline were verified to satisfy $t \le t_{\text{end}}$ across all $22$ sessions.
+\end{itemize}
+While this audit removes identified post-session boundary leakage and task-overlay contamination, we report it transparently as a boundary-cleaned protocol rather than claiming universal zero leakage.
+
+\subsection{Viewport-Normalized and Function-Aggregated Features}
+\label{sec:meth_features}
+
+To generalize across heterogeneous screen resolutions, aspect ratios, and pointing hardware, raw coordinates $(x, y)$ and pixel velocities are normalized by viewport width $W_{\mathrm{vp}}$ and height $H_{\mathrm{vp}}$, and distances and pointer speeds are normalized by viewport diagonal $D = \sqrt{W_{\mathrm{vp}}^2 + H_{\mathrm{vp}}^2}$. Because raw DOM target identifiers (e.g., individual book cards) are instance-specific, the per-session DOM target map projects the top-$5$ nearest candidate targets at each timestamp onto the eight backend functions $\mathcal{F}$. For each $f \in \mathcal{F}$, we extract minimum normalized distance $d_{\min}(f)$, maximum cosine alignment between pointer velocity and target direction $\cos_{\max}(f)$, top-$5$ membership indicator, hover and log-hover dwell features, $4$-sample distance change $\Delta d(f)$, and a directional approach score:
+\begin{equation}
+\label{eq:approach}
+a_t(f) = \max_{k \in \mathcal{K}_t(f)} \frac{\max(0, \cos_k)}{d_{k,\text{norm}} + \epsilon}, \qquad \epsilon = 0.05,
+\end{equation}
+where $\mathcal{K}_t(f)$ indexes top-$5$ nearest DOM elements mapped to function $f$ at time $t$. When $\mathcal{K}_t(f) = \emptyset$, the implementation assigns fallback values $d_{\min}(f)=2.0$, $\cos_{\max}(f)=-1.0$, and $a_t(f)=0.0$; in contrast to per-function $a_t(f)$, the summary feature \texttt{top1\_approach} computes $\cos_1 / (d_{1,\text{norm}} + 0.05)$ without non-negative clipping. Table~\ref{tab:features} summarizes all $99$ features across five groups, using \texttt{declared\_device} ($t=0$) for the binary mouse indicator to avoid post-hoc session metadata leakage.
+
+\begin{table}[t]
+\centering
+\caption{Summary of the $99$ Engineered Browser-Side Features.}
+\label{tab:features}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llc}
+\toprule
+\textbf{Feature Group} & \textbf{Key Signals} & \textbf{Count} \\
+\midrule
+Pointer kinematics & Normalized $(x, y, v_x, v_y)$, speed, $\log(1+\text{speed})$, & 16 \\
+ \& input state & $\sin/\cos(\text{heading})$, $\log(1+\Delta t)$, scroll $v$, $|v|$, depth, & \\
+ & log hover/DOM-hover dwell, motion \& mouse indicator & \\
+Rolling temporal & $5$- and $12$-sample rolling mean speed, $12$-sample max & 5 \\
+ kinematics & speed, normalized acceleration, $12$-sample rolling scroll & \\
+Route \& app state & One-hot normalized route templates ($10$ routes), & 16 \\
+ & cart count/non-empty, form fill ratio/missing, & \\
+ & search query length and input focus state & \\
+Top-$k$ target & $d_{1,\text{norm}}$, $d_{2,\text{norm}}$, distance gap $d_2 - d_1$, & 6 \\
+ summary & $\cos_1$, $\cos_2$, top-$1$ approach score & \\
+Per-function intent & For each of $8$ functions: $d_{\min}$, $\cos_{\max}$, in-top-$5$, & 56 \\
+ ($7 \times 8$ fns) & approach $a_t(f)$, hover flag, log hover dwell, $\Delta d$ & \\
+\midrule
+\textbf{Total} & & \textbf{99} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+To enable mechanism ablations, we further partition the exact same $99$ features into nine atomic modality blocks: \texttt{route\_\allowbreak one\_\allowbreak hot} ($10$), \texttt{app\_\allowbreak state} ($6$), \texttt{scroll} ($4$), \texttt{declared\_\allowbreak device} ($1$), \texttt{pointer\_\allowbreak position} ($2$), \texttt{pointer\_\allowbreak kinematics} ($12$), \texttt{dom\_\allowbreak static\_\allowbreak geometry} ($19$), \texttt{hover\_\allowbreak dwell} ($18$), and \texttt{dom\_\allowbreak motion\_\allowbreak alignment} ($27$). Source-level dependency and dataset audits across the $74{,}226$ eligible samples reveal two structural couplings relevant to interpreting feature groups:
+\begin{enumerate}
+    \item \textit{Geometric-vs.-DOM Hover Coupling:} Each per-function feature \texttt{fn\_\allowbreak hover\_\allowbreak \{f\}} and \texttt{fn\_\allowbreak hover\_\allowbreak ms\_\allowbreak \{f\}} inside \texttt{hover\_\allowbreak dwell} ($18$ features) takes the logical union of offline geometric containment (\texttt{hover\_id}, i.e.\ $d_{1,\text{norm}} = 0$, $25{,}303$ eligible samples) and native browser hover (\texttt{dom\_\allowbreak hover\_\allowbreak id}, $24{,}905$ FaaS-mapped eligible samples), producing $25{,}349$ union samples ($24{,}859$ agreed on the same function with $0$ conflicts, $444$ geometric-only, and $46$ DOM-only; $\texttt{dom\_\allowbreak hover\_\allowbreak ms} > \texttt{hover\_\allowbreak ms}$ on $20{,}990/24{,}859 = 84.4\%$ due to \texttt{syncScroll\allowbreak Hover}).
+    \item \textit{Stationary-Scroll Distance Deltas:} Because scrolling shifts DOM bounding boxes beneath a stationary cursor, \texttt{fn\_\allowbreak dist\_\allowbreak delta\_\allowbreak *} inside \texttt{dom\_\allowbreak motion\_\allowbreak alignment} is nonzero on $18{,}871$ stationary-pointer samples, including $13{,}234$ ($17.8\%$ of eligible frames) occurring during active wheel scrolling.
+\end{enumerate}
+
+\subsection{Strict Causal Nested LOPO and Prewarming Policies}
+\label{sec:meth_ml}
+
+\textbf{Nested Cross-Validation Protocol.} Intent prediction is formulated as $9$-class supervised classification over $\mathcal{C} = \{\texttt{none}\} \cup \mathcal{F}$ over the $74{,}226$ clean training-eligible samples. To separate model selection and threshold tuning from held-out participant evaluation, we implement \textit{Strict Causal Nested LOPO}:
+\begin{enumerate}
+    \item \textit{Outer Loop ($22$ folds):} Each participant is held out once as the unseen test fold ($21$ training participants).
+    \item \textit{Inner Loop ($3$-fold participant-grouped CV):} Within each outer training split (random seed $42$), four candidate model families---\textit{Logistic Regression} (median-imputed, standardized, max $300$ iterations), \textit{Random Forest} (median-imputed, $200$ trees, max depth $14$, min leaf size $5$), \textit{HistGradientBoosting} (max $150$ iterations, depth $6$, learning rate $0.06$, $\text{min\_samples\_leaf}=50$, $\ell_2=5.0$, early stopping), and a two-layer \textit{MLP} (median-imputed, standardized, $64$ and $32$ units, $\alpha=10^{-3}$, batch size $256$, max $35$ iterations, early stopping)---are evaluated by inner out-of-fold multi-class log-loss. Across all $22/22$ outer folds, \textit{Random Forest} achieved the lowest inner-CV log-loss (mean $1.1059$, SD $0.0121$, range $1.0846$--$1.1301$) versus Logistic Regression ($1.2709 \pm 0.0218$), HistGradientBoosting ($1.3400 \pm 0.0274$), and MLP ($2.2684 \pm 0.0687$), and was therefore selected unanimously. No post-hoc probability calibration (e.g., Platt scaling or isotonic regression) was applied; all downstream policies operate on uncalibrated predicted class probabilities. For the historical outer out-of-fold (OOF) probability-quality evaluation over the $74{,}226$ clean eligible samples, the original evaluation notebook applied explicit probability preprocessing ({\small\texttt{np.clip(P, 1e-6, 1.0)}} followed by row renormalization) prior to computing multiclass log-loss; in Section~\ref{sec:eval_prob}, we report both this original source-compatible convention ($1.0810$) and raw unclipped OOF probabilities evaluated under current \texttt{scikit-learn} \texttt{float64} machine-epsilon clipping ($1.0855$).
+    \item \textit{Inner Hyperparameter Tuning:} Policy thresholds for Markov, ASIP, Fixed-Threshold ML, and Cost-Aware ML are tuned strictly inside each outer fold's inner CV by maximizing the composite simulation objective $\text{MeanSaved}_{\text{ms}} - W \times \text{WastedCount}$ (primary $W=4.0$, with symmetric sensitivity across $W \in \{2.0, 4.0, 6.0, 8.0\}$), where $\text{MeanSaved}_{\text{ms}}$ is the mean simulated latency saved per cold request ($\text{ms}$) and $\text{WastedCount}$ is the aggregate count of expired unused prewarms evaluated once over the pooled $3$-fold inner out-of-fold predictions of all $21$ outer-training participants (rather than averaged per inner fold). Consequently, $W$ carries effective units of $\text{ms}$ of mean savings per unused prewarm over that pooled $21$-participant split and its trade-off scale depends on split size.
+\end{enumerate}
+
+\textbf{Causal Smoothing and Runtime Gating.} To damp pointer jitter while preventing task-overlay, hidden-tab, or empty-layout artifacts from emitting prewarms, predicted function probabilities $P(f \mid \mathbf{x}_t)$ are smoothed via an Exponential Moving Average ($\alpha = 0.6$):
+\begin{equation}
+\label{eq:ema}
+\hat{p}_t(f) = \begin{cases}
+0.5\,\hat{p}_{t-1}(f), & \text{if } g_t = 1, \\
+\alpha\,P(f \mid \mathbf{x}_t) + (1 - \alpha)\,\hat{p}_{t-1}(f), & \text{if } g_t = 0,
+\end{cases}
+\end{equation}
+where $\hat{p}_0(f)=0$ and the causal suppression gate $g_t = 1$ whenever the pointer is over study task UI, the tab visibility state is \texttt{hidden}, or no active target is visible in the viewport; no prewarm is emitted when $g_t = 1$.
+
+\textbf{Primary Policy: Selected ML Fixed (Nested).} At each ungated timestamp ($g_t=0$), the controller selects $f^* = \arg\max_{f \in \mathcal{F}} \hat{p}_t(f)$ and emits a candidate prewarm if $\hat{p}_t(f^*) \ge \tau$, where $\tau \in \{0.05,\allowbreak 0.08,\allowbreak 0.12,\allowbreak 0.18,\allowbreak 0.25,\allowbreak 0.30,\allowbreak 0.35,\allowbreak 0.42,\allowbreak 0.50\}$ is chosen per outer fold via inner CV (at $W=4.0$: median $\tau = 0.300$, IQR $[0.198, 0.300]$).
+
+\textbf{Secondary Ablation: Selected ML + Cost-Aware (Nested).} As an ablation exploring latency-versus-memory trade-offs, we evaluate an expected net-utility gate weighing configured cold-start latency $L_{\text{cold}}(f)$ against idle keep-alive waste $C_{\text{waste}}(f) = M(f) \cdot T_{\text{KA}}$ ($\text{MB}\cdot\text{s}$, with $T_{\text{KA}}$ in $\text{s}$):
+\begin{equation}
+\label{eq:utility}
+\begin{aligned}
+U_t(f) &= \hat{p}_t(f)\, L_{\text{cold}}(f) \\
+       &\quad - \lambda \big(1 - \hat{p}_t(f)\big) C_{\text{waste}}(f),
+\end{aligned}
+\end{equation}
+issuing a prewarm for $f^* = \arg\max_{f \in \mathcal{F}} U_t(f)$ when $U_t(f^*) \ge 0$, which is equivalent to a function-specific threshold:
+\begin{equation}
+\label{eq:dyn_thresh}
+\hat{p}_t(f) \ge \tau^*(f) = \frac{\lambda\,C_{\text{waste}}(f)}{L_{\text{cold}}(f) + \lambda\,C_{\text{waste}}(f)}.
+\end{equation}
+For dimensional consistency in Eq.~\eqref{eq:utility}, where $L_{\text{cold}}(f)$ is in $\text{ms}$ and $C_{\text{waste}}(f)$ is in $\text{MB}\cdot\text{s}$, $\lambda$ carries empirical trade-off units of $\text{ms}/(\text{MB}\cdot\text{s})$. As a heuristic gate, Eq.~\eqref{eq:utility} pairs the smoothed $5\text{ s}$ probability $\hat{p}_t(f)$ against the $90\text{ s}$ keep-alive waste $C_{\text{waste}}(f)$ and configured full cold-start duration $L_{\text{cold}}(f)$, without explicitly modeling partial hits or consumed pre-hit holding cost. Inside each fold's inner CV, $\lambda$ is tuned over the following candidate set:
+\begin{equation*}
+\begin{aligned}
+\Lambda = \{&0.005, 0.01, 0.015, 0.02, 0.025, 0.03, \\
+&0.035, 0.045, 0.06, 0.08, 0.12\}.
+\end{aligned}
+\end{equation*}
+At $W=4.0$, the median selected value is $\lambda = 0.033\text{ ms}/(\text{MB}\cdot\text{s})$, with IQR $[0.021, 0.045]$.
+
+\subsection{Trace-Driven Serverless Simulator, Baselines, and Metrics}
+\label{sec:meth_sim}
+
+\textbf{Simulator Mechanics and Memory Accounting.} Candidate prewarm streams are evaluated offline by replaying each session's boundary-clean deduplicated requests ($691$ total) against two container sets: \textit{real-warm} containers warmed by prior requests and \textit{prewarm-slot} containers warmed speculatively, both expiring after keep-alive duration $T_{\text{KA}}$. A candidate prewarm for $f$ at $t_{\text{pw}}$ is admitted only if $f$ is neither real-warm nor already prewarmed and active speculative slots are below $\text{maxWarm} = 2$. Any request arriving within $T_{\text{KA}}$ of a prior request for the same function is classified as \texttt{already\_warm} (a deterministic keep-alive simplification that does not explicitly model concurrent in-flight cold-initialization queueing).
+
+For each cold request preceded by an admitted prewarm at $t_{\text{pw}} < t_{\text{req}}$ within $T_{\text{KA}}$, the simulator computes RTT-adjusted effective lead time $\Delta t_{\text{eff}} = \max(0, t_{\text{req}} - t_{\text{pw}} - \text{RTT})$. A request is a \textit{full hit} if $\Delta t_{\text{eff}} \ge L_{\text{cold}}(f)$ ($0\text{ ms}$ residual latency), a \textit{partial hit} if $0 < \Delta t_{\text{eff}} < L_{\text{cold}}(f)$ (saving $\Delta t_{\text{eff}}$), or a \textit{miss} otherwise. We separate two non-overlapping speculative memory-time terms (clock starting at issuance $t_{\text{pw}}$): (i) \textit{unused (expired) prewarm waste}, where an unconsumed prewarm incurs $M(f) \cdot T_{\text{KA}}$ (with $T_{\text{KA}}$ in $\text{s}$; $23{,}040\text{ MB}\cdot\text{s}$ at $256\text{ MB}$ and $90\text{ s}$); and (ii) \textit{consumed pre-hit holding memory-time}, $M(f)(t_{\text{req}} - t_{\text{pw}})/1000$ ($\text{MB}\cdot\text{s}$, with timestamps in $\text{ms}$), further split into active initialization overlap $M(f)\min(t_{\text{req}} - t_{\text{pw}}, L_{\text{cold}}(f))/1000$ and post-readiness idle holding $M(f)\max(0, t_{\text{req}} - t_{\text{pw}} - L_{\text{cold}}(f))/1000$. Their sum equals \textit{total speculative prewarm memory-time}.
+
+\textbf{Separating Five Prewarming Evaluation Concepts.} Because the supervised classifier is trained on a $5\text{ s}$ lookahead while the simulator retains admitted containers for $T_{\text{KA}}=90\text{ s}$, we explicitly distinguish five concepts throughout our evaluation:
+\begin{enumerate}
+    \item \textit{Raw prediction candidates (pre-slot):} threshold-crossing emissions prior to \texttt{apply\_slot\_constraints()}.
+    \item \textit{Accepted prewarms (post-slot):} candidates admitted after warm-state and $\text{maxWarm}=2$ slot checks.
+    \item \textit{Strict $5\text{ s}$ accepted coverage and precision:} accepted prewarms targeting the strictly next deduplicated cold invocation within $(0, 5000\text{ ms}]$, measured separately by cold-request coverage (denominator: $218$ cold requests) and accepted-prewarm precision (denominator: evaluable accepted prewarms, e.g., $220$ for RF Fixed).
+    \item \textit{Strict $5\text{ s}$ full readiness:} strict $5\text{ s}$ accepted prewarms whose effective lead time also satisfies $\Delta t_{\text{eff}} \ge L_{\text{cold}}(f)$ (denominator: $218$ cold requests for readiness recall; evaluable accepted prewarms for readiness precision).
+    \item \textit{Later operational warm-pool hits ($> 5\text{ s}$):} cold requests served warm by an earlier accepted prewarm retained within the $90\text{ s}$ keep-alive window.
+\end{enumerate}
+
+\textbf{Deterministic Rule Baseline Parity.} We verified exact row-by-row parity between the JavaScript evaluator and the Python simulator for the deterministic Rule Baseline across all three simulated platform profiles (\textit{Study Default}, \textit{Knative-like}, and \textit{OpenWhisk-like}) on all $691$ requests. Because the browser log records only post-slot accepted Rule Baseline issues, pre-slot raw candidate counts and slot-suppression audits are observable for Markov, ASIP, and ML policies but not for the Rule Baseline. This parity check confirms simulator fidelity for the deterministic rule baseline only and does not represent end-to-end parity of a live deployed ML prewarming system.
+
+\textbf{Baselines and Metrics.} Alongside \textit{No Prewarming}, \textit{Rule Baseline} (logged browser kinematic heuristics), and an unconstrained \textit{Oracle} upper bound, we fit two server/page nested baselines and one deterministic browser DOM-hover baseline strictly inside each outer training split using boundary-clean events ($t \le t_{\text{end}}$): (i) \textit{Server-Side Markov (Nested)}, estimating first-order transition probabilities $P(f_{k+1} \mid f_k)$ and prewarming $f_{k+1} \neq f_k$ at $t_{\text{req}}+1\text{ ms}$ when $P \ge \tau$ (median inner-CV $\tau = 0.100$); (ii) \textit{Page-Level ASIP (Nested)}, estimating empirical route-to-function invocation probabilities $P(f \mid r)$ across normalized route entries ($t_{\text{enter}} < t_{\text{req}} \le t_{\text{exit}} + 100\text{ ms}$) and prewarming upon route entry when $P \ge \tau$ (median $\tau = 0.150$); and (iii) \textit{Deterministic DOM-Hover-Only (Nested)}, a strictly causal zero-ML heuristic using only mapped \texttt{dom\_hover\_id} and \texttt{dom\_hover\_ms} (ignoring kinematics, DOM geometry, context, and unmapped non-FaaS controls). At every ungated timestamp ($g_t = 0$), \textit{DOM-Hover-Only} emits a prewarm candidate for mapped function $f$ iff $\texttt{dom\_hover\_ms} \ge T_{\text{hover}}$, selecting $T_{\text{hover}} \in \{0, 50, 100, 200, 300, 500\}\,\text{ms}$ per outer fold via inner $3$-fold \texttt{GroupKFold} under $W=4.0$ (ties broken by minimum wasted prewarms, then largest $T_{\text{hover}}$). Waiting even $50\text{ ms}$ sacrifices tight pre-click lead time faster than it reduces waste under $W=4.0$, so $T_{\text{hover}} = 0\text{ ms}$ was selected unanimously in $22/22$ outer folds. All candidate streams (except Rule Baseline, whose pre-slot candidates were not logged) pass identically through \texttt{apply\_slot\_constraints()}, ensuring sample-level candidate opportunities (e.g.\ $48{,}198$ for RF Fixed; $25{,}077$ for DOM-Hover-Only) are strictly distinguished from admitted prewarm dispatches ($220$ vs.\ $211$ at $90\text{ s}$).
+
+\textbf{Keep-Alive Sensitivity, Feature Ablations, and Statistical Families.} To separate short-horizon prediction from $90\text{ s}$ warm-pool persistence (RQ4), we replay all frozen out-of-fold policies without retraining across keep-alive durations $T_{\text{KA}} \in \{15, 30, 60, 90\}\text{ s}$ under two complementary views kept strictly distinct throughout evaluation: (a) \textit{Full Trace Replay}, recalculating baseline cold requests dynamically for each retention setting ($450, 352, 269, 218$ cold requests at $15, 30, 60, 90\text{ s}$); and (b) \textit{Controlled Fixed-218 Cohort}, evaluating the identical $218$ default ($90\text{ s}$) cold-request instances across all four retention windows. Because the simulator shares a single \texttt{keep\_alive\_ms} timer across speculative slots and invoked warm containers, keeping both views prevents denominator confounding when warmer shorter-TTL pools expose extra mid-session revisits.
+
+To attribute predictive and operational gains across signal groups (RQ2), we execute $154$ Nested LOPO outer folds across seven macro-feature configurations (\texttt{Full\_99}, \texttt{NoKinematics} [$60$], \texttt{AllPointer\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak NoContext} [$78$], \texttt{Pointer\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak NoContext} [$39$], \texttt{ContextOnly} [$21$], \texttt{RouteAppOnly} [$16$], and \texttt{PurePointer\allowbreak Kinematics\_\allowbreak Position} [$14$]), followed by $88$ additional Nested LOPO outer folds decomposing DOM geometry versus hover dwell: \texttt{DOM\_\allowbreak Static\_\allowbreak Only\_\allowbreak 19} ($19$), \texttt{Hover\_\allowbreak Dwell\_\allowbreak Union\_\allowbreak 18} ($18$), \texttt{Pure\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak ML\_\allowbreak 17} ($17$, constructed exclusively from causal \texttt{dom\_\allowbreak hover\_\allowbreak id} and \texttt{dom\_\allowbreak hover\_\allowbreak ms} without geometric $d_1=0$ hover), and \texttt{DOM\_\allowbreak Static\_\allowbreak Plus\_\allowbreak Hover\_\allowbreak 37} ($37$). Wherever inner-CV selection chooses non-RF models (such as Logistic Regression or MLP), we report both \textit{SelectedML} and constrained \textit{RF\_Only} results separately. All statistical hypothesis tests use two-sided paired Wilcoxon signed-rank tests across the $N=22$ held-out participants with $5{,}000$-resample participant bootstrap $95\%$ CIs and exact pre-specified multiplicity families reported explicitly alongside every adjusted $p$-value (original Bonferroni $m=3$ at $90\text{ s}$, plus Holm-\allowbreak Bonferroni $m=3$ for DOM-Hover $90\text{ s}$, $m=4$ principal / $m=3$ secondary across $15$--$90\text{ s}$ KA sensitivity, $m=6$ / $m=5$ for macro ablations, and $m=5$ / $m=2$ for targeted decomposition). We report operational $90\text{ s}$/$15\text{ s}$ recall, precision, full/\allowbreak partial/\allowbreak miss splits, expired waste, configured memory-time ($\text{MB}\cdot\text{s}$), mean simulated latency saved per cold request, Python linear-\allowbreak quantile p95 latency, strict $5\text{ s}$ coverage/readiness, and outer OOF probability calibration.
+
+\section{Evaluation}
+\label{sec:evaluation}
+
+All experimental results in this section build on the boundary-\allowbreak clean Nested LOPO pipeline (\texttt{Audit v3.4.1-\allowbreak boundary-\allowbreak clean}, $22$ participants, $81{,}228$ samples, $74{,}226$ clean training-\allowbreak eligible samples, $691$ deduplicated requests, $218$ default-\allowbreak profile cold requests) and its verified reconstruction (\texttt{v2.1}, $306/306$ summary checks within $10^{-9}$) and outer OOF probability audits (\texttt{oof\_\allowbreak v1\_\allowbreak 2}), extended cleanly with deterministic \textit{DOM-Hover-Only} ($22$ folds), $15$--$90\text{ s}$ keep-\allowbreak alive sensitivity replay, $154$-fold macro ablations, and $88$-fold targeted DOM/Hover decomposition under identical \texttt{scikit-learn==\allowbreak 1.6.1} controls. Below, Subsections~\ref{sec:eval_main}--\ref{sec:eval_w} address RQ1, RQ3, and weight sensitivity at $90\text{ s}$, Subsection~\ref{sec:eval_ka} answers RQ4, Subsections~\ref{sec:eval_ablation}--\ref{sec:eval_per_fn} answer RQ2 and per-\allowbreak function mechanisms, and Subsections~\ref{sec:eval_robustness}--\ref{sec:eval_inflight} detail robustness and calibration. For brevity, we abbreviate \textit{Rule Baseline}, \textit{Server-Side Markov (Nested)}, \textit{Page-Level ASIP (Nested)}, \textit{DOM-Hover-Only (Nested)}, \textit{Selected ML Fixed (Nested)}, and \textit{Selected ML + Cost-Aware (Nested)} as \textit{Rule}, \textit{Markov}, \textit{ASIP}, \textit{DOM-Hover}, \textit{RF Fixed}, and \textit{RF + CA}.
+
+\subsection{Overall Operational Performance (\texorpdfstring{$W = 4$}{W = 4}, RQ1 \& RQ3)}
+\label{sec:eval_main}
+
+\begin{table*}[t]
+\centering
+\caption{Boundary-Clean Nested LOPO Operational Warm-Pool Performance at $W = 4.0$ ($22$ Participants, $691$ Requests, $218$ Cold Requests, $90\text{ s}$ Keep-Alive, $\text{maxWarm}=2$, Offline Simulation, Python Linear p95).}
+\label{tab:main_lopo}
+\setlength{\tabcolsep}{4.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+\textbf{Method} & \textbf{Op.\ 90 s} & \textbf{Op.} & \textbf{Full} & \textbf{Part.} & \textbf{Misses} & \textbf{Unused} & \textbf{Sim.\ Saved} & \textbf{Sim.\ p95} & \textbf{Unused Mem.} \\
+ & \textbf{Recall (\%)} & \textbf{Prec.\ (\%)} & \textbf{Hits} & \textbf{Hits} & & \textbf{(Count)} & \textbf{(ms/cold)} & \textbf{(ms)} & \textbf{($\text{MB}\cdot\text{s}$)} \\
+\midrule
+No Prewarming & 0.0 & 0.0 & 0 & 0 & 218 & 0 & 0.0 & 2500.0 & 0 \\
+Rule Baseline & 67.4 & 71.0 & 122 & 25 & 71 & 60 & 1236.9 & 2400.0 & 1{,}382{,}400 \\
+Server-Side Markov (Nested) & 66.5 & 69.0 & 140 & 5 & 73 & 65 & 1318.5 & 2400.0 & 1{,}497{,}600 \\
+Page-Level ASIP (Nested) & 63.8 & 75.1 & 130 & 9 & 79 & 46 & 1253.8 & 2400.0 & 1{,}059{,}840 \\
+DOM-Hover-Only ($T_{\text{hover}}=0\text{ ms}$) & \textbf{83.0} & \textbf{85.8} & 105 & 76 & \textbf{37} & \textbf{30} & 1265.2 & \textbf{1900.0} & \textbf{691{,}200} \\
+\midrule
+\textbf{Selected ML Fixed (Nested)} & 82.6 & 81.8 & \textbf{134} & 46 & 38 & 40 & \textbf{1463.8} & 1915.0 & 921{,}600 \\
+Selected ML + Cost-Aware (Nested) & 82.1 & 82.1 & 133 & 46 & 39 & 39 & 1457.7 & \textbf{1900.0} & 898{,}560 \\
+\midrule
+Oracle (Upper Bound) & 100.0 & 100.0 & 197 & 21 & 0 & 0 & 1877.2 & 1495.1 & 0 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize \textit{Note:} Unused Mem.\ reports configured memory-time for expired unconsumed prewarms ($256\text{ MB} \times 90\text{ s}$ each); total speculative configured memory-time (including consumed pre-hit holding) is reported in Table~\ref{tab:horizon_layers}.}
+\end{table*}
+
+Table~\ref{tab:main_lopo} and Fig.~\ref{fig:p95} present the primary offline trace-driven operational results at objective weight $W=4.0$ under the $90\text{ s}$ keep-alive default profile. Comparing \textbf{Selected ML Fixed (Nested)} (Random Forest selected in $22/22$ folds) against deterministic \textbf{DOM-Hover-Only} ($T_{\text{hover}}=0\text{ ms}$ in $22/22$ folds) reveals a central recall--lead-time dichotomy:
+\begin{itemize}
+    \item \textbf{Operational Recall and Precision ($90\text{ s}$ Keep-Alive):} RF Fixed serves $180/218$ cold requests warm ($82.6\%$ operational recall: $134$ full hits, $46$ partial hits, $38$ misses) with $81.8\%$ precision ($180/220$ accepted prewarms consumed). Deterministic \textit{DOM-Hover} achieves nearly identical recall ($181/218 = 83.0\%$), higher operational precision ($85.8\%$, $181/211$ accepted), and fewer expired unused prewarms ($30$ vs.\ $40$). Segmented by pre-click motion availability, RF Fixed recall is $0.0\%$ ($0/22$) on session-opening \texttt{fn-home} requests arriving before the first pointer sample, $96.6\%$ ($86/89$) on genuine motion-preceded cold requests, and $87.9\%$ ($94/107$) on zero-motion cold requests (unseparated legacy \texttt{is\_zero\_motion\_click = 0} yields $86/111 = 77.5\%$). Relative to Rule ($67.4\%$), Markov ($66.5\%$), and ASIP ($63.8\%$), both RF Fixed and DOM-Hover raise $90\text{ s}$ recall by $+15.2$ to $+19.2$ percentage points.
+    \item \textbf{Simulated Latency Savings and Tail Latency:} Despite slightly lower precision than DOM-Hover, RF Fixed saves a simulated mean of $1463.8\text{ ms}$ per cold request ($78.0\%$ of the $1877.2\text{ ms}$ Oracle ceiling) versus $1265.2\text{ ms}$ for DOM-Hover---a $+198.6\text{ ms}$ aggregate advantage ($+197.8\text{ ms}$ participant mean) driven by achieving $134$ full hits vs.\ $105$ for DOM-Hover ($46$ vs.\ $76$ partial hits). Rule, Markov, ASIP, RF Fixed, and RF + CA each cut median cold-request latency from $1900.0\text{ ms}$ to $0.0\text{ ms}$ (whereas DOM-Hover cuts median latency to $439.7\text{ ms}$ because $105/218 = 48.2\%$ of its cold requests achieve full hits), while RF Fixed lowers Python linear p95 tail latency to $1915.0\text{ ms}$ ($1900.0\text{ ms}$ for DOM-Hover and RF + CA, vs.\ $2400.0\text{ ms}$ for Rule/Markov/ASIP and $2500.0\text{ ms}$ No Prewarming; JS floor-index quantile gives $1900.0\text{ ms}$ for RF Fixed).
+    \item \textbf{Configured Memory-Time Waste and Selection Optimism:} RF Fixed incurs $40$ unused prewarms ($921{,}600.0\text{ MB}\cdot\text{s}$), reducing total configured speculative memory-time (including $918{,}908.4\text{ MB}\cdot\text{s}$ consumed holding: $837{,}215.4\text{ MB}\cdot\text{s}$ post-\allowbreak readiness idle + $81{,}693.0\text{ MB}\cdot\text{s}$ active initialization overlap) to $1{,}840{,}508.4\text{ MB}\cdot\text{s}$, which is $23.5\%$ below Rule ($2{,}406{,}707.5$), $32.7\%$ below Markov ($2{,}736{,}140.5$), and $13.5\%$ below ASIP ($2{,}127{,}932.4\text{ MB}\cdot\text{s}$), while DOM-Hover attains lower total configured memory-time ($1{,}504{,}393.4\text{ MB}\cdot\text{s}$). By contrast, an un-\allowbreak nested global OOF reference (\textit{RF + Cost-Aware}, $\lambda=0.035$) reaches $85.8\%$ recall and $1530.2\text{ ms}$ saved, illustrating $+3.2$--$3.7\text{ pp}$ of optimism when tuning outside nested CV.
+\end{itemize}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{fig2_p95_latency_comparison.png}
+    \caption{Simulated operational cold-request latency comparison at $W = 4.0$ ($n = 218$ cold requests, $90\text{ s}$ keep-alive, Python linear quantiles): (a) simulated p95 tail latency and (b) mean simulated cold-start latency saved per cold request. Selected ML Fixed (Nested) is the primary ML policy; all five plotted prewarming policies reduce simulated median cold-request latency from $1900.0\text{ ms}$ to $0.0\text{ ms}$ at $W = 4.0$ (deterministic DOM-Hover-Only, omitted from this historical seven-policy chart and reported in Table~\ref{tab:main_lopo}, yields $1900.0\text{ ms}$ p95, $1265.2\text{ ms}$ mean saved, and $439.7\text{ ms}$ median latency).}
+    \label{fig:p95}
+\end{figure*}
+
+\subsection{Separating 5-Second Intent Prediction from 90-Second Warm-Pool Retention}
+\label{sec:eval_horizon}
+
+\begin{table*}[t]
+\centering
+\caption{Separation of Pre-Slot $5\text{ s}$ Candidate Opportunity, Post-Slot Strict $5\text{ s}$ Accepted Performance, and Operational $90\text{ s}$ Warm-Pool Retention ($W = 4.0$, $n = 218$ Cold Requests, Offline Simulation).}
+\label{tab:horizon_layers}
+\setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Method} & \textbf{Raw $5\text{ s}$ Opp.} & \textbf{Acc.\ Strict $5\text{ s}$} & \textbf{Acc.\ Strict $5\text{ s}$} & \textbf{Op.\ $90\text{ s}$ Hits} & \textbf{Op.\ Hits $>5\text{ s}$} & \textbf{Med.\ Lead} & \textbf{Total Prewarm} \\
+ & \textbf{Cov.\ / Ready} & \textbf{Cov.\ / Ready} & \textbf{Prec.\ (All / Ready)} & \textbf{(Recall \%)} & \textbf{(\% of Hits)} & \textbf{(s)} & \textbf{Mem.\ ($\text{MB}\cdot\text{s}$)} \\
+\midrule
+Rule Baseline$^\ddagger$ & N/A$^\ddagger$ & 36 (16.5\%) / 11 (5.0\%) & 17.4\% / 5.3\% & 147 (67.4\%) & 110 (74.8\%) & 19.2 & 2{,}406{,}707.5 \\
+Server-Side Markov & 52 (23.9\%) / 28 (12.8\%) & 19 (8.7\%) / 14 (6.4\%) & 9.2\% / 6.8\% & 145 (66.5\%) & 126 (86.9\%) & 25.2 & 2{,}736{,}140.5 \\
+Page-Level ASIP & 39 (17.9\%) / 22 (10.1\%) & 22 (10.1\%) / 13 (6.0\%) & 12.0\% / 7.1\% & 139 (63.8\%) & 117 (84.2\%) & 20.1 & 2{,}127{,}932.4 \\
+DOM-Hover-Only & 194 (89.0\%) / 61 (28.0\%) & 91 (41.7\%) / 15 (6.9\%) & 43.3\% / 7.1\% & 181 (83.0\%) & 90 (49.7\%) & 5.0 & 1{,}504{,}393.4 \\
+\midrule
+\textbf{Selected ML Fixed} & \textbf{189 (86.7\%) / 96 (44.0\%)} & \textbf{66 (30.3\%) / 20 (9.2\%)} & \textbf{30.0\% / 9.1\%} & \textbf{180 (82.6\%)} & \textbf{113 (62.8\%)} & \textbf{11.2} & \textbf{1{,}840{,}508.4} \\
+Selected ML + CA & 188 (86.2\%) / 95 (43.6\%) & 69 (31.7\%) / 23 (10.6\%) & 31.7\% / 10.6\% & 179 (82.1\%) & 110 (61.5\%) & 11.3 & 1{,}757{,}682.3 \\
+\midrule
+Oracle (Upper Bound) & 193 (88.5\%) / 173 (79.4\%) & 193 (88.5\%) / 173 (79.4\%) & 88.5\% / 79.4\% & 218 (100.0\%) & 0 (0.0\%) & 1.9 & 104{,}815.1 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize $^\ddagger$Browser logs record only post-slot accepted Rule Baseline prewarms ($207$ issues), so pre-slot candidate opportunity is unobserved for Rule Baseline. Accepted strict $5\text{ s}$ precision uses evaluable (non-right-censored) accepted prewarms ($n=220$ for RF Fixed, $218$ for RF + CA, $210$ of $211$ for DOM-Hover, $207$ for Rule and Markov, $184$ for ASIP, $218$ for Oracle). Total Prewarm Mem.\ reports configured capacity memory-time ($\text{MB}\cdot\text{s}$), not physical RAM. For RF Fixed, $67$ operational hits arrived $\le 5\text{ s}$ after issuance ($66$ strict next-invocation plus $1$ with an intervening call) and $113$ arrived $> 5\text{ s}$. For Oracle, all $218$ cold requests are served within $5\text{ s}$ of issuance ($0$ hits $>5\text{ s}$), but $25$ cold requests arrive within $L_{\text{cold}}(f) + 1\text{ ms}$ of an immediately preceding invocation of another function ($21$ warm, $4$ cold), so Oracle's prewarm at $\max(0, t_{\text{req}} - L_{\text{cold}}(f) - 1\text{ ms})$ precedes that intervening request and is excluded from strict next-invocation coverage ($193/218$).}
+\end{table*}
+
+Crucially, the $82.6\%$ operational recall in Table~\ref{tab:main_lopo} must \textit{not} be interpreted as $5\text{ s}$ next-invocation prediction recall. Table~\ref{tab:horizon_layers} decomposes pre-slot candidate opportunity, post-slot strict $5\text{ s}$ accepted performance, and $90\text{ s}$ warm-pool retention across all policies:
+\begin{itemize}
+    \item \textbf{Pre-Slot Opportunity vs.\ Post-Slot Strict $5\text{ s}$ Performance:} Before slot filtering, RF Fixed emits $48{,}198$ raw candidates ($5{,}297$ evaluable episodes at a $500\text{ ms}$ gap plus $55$ right-censored episodes; $31.1\%$ active-episode strict $5\text{ s}$ accuracy across all requests, of which $1{,}102/1{,}646$ target already-warm requests). At the cold-request level, raw RF Fixed candidates cover $189/218$ ($86.7\%$) cold requests within $5\text{ s}$ ($0/22 = 0.0\%$ pre-sample opening requests, $87/89 = 97.8\%$ genuine motion-preceded, and $102/107 = 95.3\%$ zero-motion; $87/111 = 78.4\%$ under the unseparated legacy flag) and achieve pre-slot full readiness on $96/218$ ($44.0\%$). After enforcing warm-state and $\text{maxWarm}=2$ slot constraints, however, only $220$ candidates ($0.46\%$) are accepted: accepted prewarms achieve \textbf{$66/218$ ($30.3\%$)} strict $5\text{ s}$ cold-request coverage (denominator: $218$ cold requests)---which must be distinguished from their \textbf{$66/220$ ($30.0\%$)} strict $5\text{ s}$ accepted-prewarm precision (denominator: $220$ evaluable accepted prewarms)---and achieve \textbf{accepted full readiness within $5\text{ s}$ on only $20/218$ ($9.2\%$)} cold requests ($20/220 = 9.1\%$ of accepted prewarms; $46$ accepted prewarms arrive with insufficient lead time relative to $L_{\text{cold}}$).
+    \item \textbf{Dominance of $90\text{ s}$ Warm-Pool Retention and Slot Locking:} Of RF Fixed's $180$ operational warm-pool hits, \textbf{$113/180$ ($62.8\%$)} occurred more than $5\text{ s}$ after prewarm issuance ($13$ in $(5, 10]\text{ s}$, $56$ in $(10, 30]\text{ s}$, and $44$ in $(30, 90]\text{ s}$; median lead time $11.2\text{ s}$, IQR $1.9$--$28.9\text{ s}$). This happens primarily because earlier speculative prewarms already occupy warm slots: among the $189$ cold requests with a valid raw $5\text{ s}$ candidate, $112$ ($59.3\%$) had every $5\text{ s}$ candidate rejected because the same function already held a speculative slot (all $112$ were then served warm from that earlier prewarm), $11$ ($5.8\%$) had every $5\text{ s}$ candidate blocked by $\text{maxWarm}=2$ (all $11$ became cold misses), and $66$ ($34.9\%$) had a candidate accepted inside $5\text{ s}$. Only $2$ of the $180$ operational hits lacked any preceding raw $5\text{ s}$ candidate.
+    \item \textbf{Comparison Across Baselines and Lead-Time Readiness Margin:} Warm-pool retention beyond $5\text{ s}$ accounts for $86.9\%$ of Markov hits, $84.2\%$ of ASIP hits, and $74.8\%$ of Rule hits (median lead times $19.2$--$25.2\text{ s}$). Notably, \textit{DOM-Hover-Only} emits $25{,}077$ sample-level candidate opportunities (distinct from network requests; only $211$ pass \texttt{apply\_slot\_constraints()}), yielding higher strict $5\text{ s}$ accepted coverage ($41.7\%$ vs.\ $30.3\%$) and precision ($43.3\%$ vs.\ $30.0\%$) than RF Fixed solely because cursor hover enters targets shortly before clicking (median hit lead time $5.0\text{ s}$, median $\le 5\text{ s}$ lead $759.3\text{ ms}$). Yet strict $5\text{ s}$ accepted \textit{full readiness} remains only $6.9\%$ ($15/218$) for DOM-Hover versus $9.2\%$ ($20/218$) for RF Fixed because hovering begins too late to finish $1.8$--$2.5\text{ s}$ initialization prior to click. Aligning paired requests shows that median prediction-to-acceptance delay is $0.0\text{ ms}$ for both methods across all retention settings, ruling out slot-queueing bias; instead, \textbf{$37$ paired invocations converted from Partial Hits under DOM-Hover to Full Hits under RF Fixed generate $+44{,}765.3\text{ ms}$---accounting for $103.4\%$ of RF Fixed's $+43{,}303.2\text{ ms}$ net $90\text{ s}$ gain over DOM-Hover} (plus $+8{,}703.6\text{ ms}$ across $35$ shared partial hits and $+15{,}902.4\text{ ms}$ where RF hits DOM misses, offsetting $-26{,}068.1\text{ ms}$ where DOM outperforms).
+\end{itemize}
+
+\subsection{Statistical Comparisons and Cost-Aware Ablation (RQ3)}
+\label{sec:eval_sig}
+
+\begin{table*}[t]
+\centering
+\caption{Two-Sided Paired Wilcoxon Signed-Rank Tests Across $N=22$ Participants ($5{,}000$-Resample Participant Bootstrap $95\%$ CIs on Mean Simulated Cold-Start Latency Saved at $90\text{ s}$ Keep-Alive).}
+\label{tab:significance}
+\setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Comparison} & \textbf{Impr./Tie/Worse} & \textbf{Mean Gain} & \textbf{Med.\ Gain} & \textbf{95\% CI} & \textbf{Two-Sided} & \textbf{Adjusted} & \textbf{Status} \\
+ & & \textbf{(ms)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{$p$} & \textbf{$p$ (Family)} & \textbf{($\alpha=0.05$)} \\
+\midrule
+\multicolumn{8}{l}{\textit{Original Primary Evaluation Family (RF Fixed vs.\ Non-ML Baselines; Bonferroni $m=3$)}} \\
+RF Fixed vs.\ Rule Baseline & 16 / 0 / 6 & $+207.1$ & $+202.5$ & $[103.2, 311.0]$ & $0.002195$ & $\mathbf{0.006585}$ ($m=3$ Bonf.) & Significant \\
+RF Fixed vs.\ Server-Side Markov & 16 / 0 / 6 & $+139.3$ & $+153.3$ & $[16.4, 267.0]$ & $0.039073$ & $0.117220$ ($m=3$ Bonf.) & Not sig. \\
+RF Fixed vs.\ Page-Level ASIP & 19 / 0 / 3 & $+202.0$ & $+197.0$ & $[78.8, 321.9]$ & $0.006649$ & $\mathbf{0.019948}$ ($m=3$ Bonf.) & Significant \\
+\midrule
+\multicolumn{8}{l}{\textit{DOM-Hover Principal Comparison (RF Fixed vs.\ DOM-Hover-Only; Holm $m=3$ / $m=4$)$^\S$}} \\
+RF Fixed vs.\ DOM-Hover-Only & 15 / 0 / 7 & $+197.8$ & $+222.3$ & $[97.9, 301.3]$ & $0.001262$ & $\mathbf{0.003785}$ ($m=3$ Holm)$^\S$ & Significant \\
+\midrule
+\multicolumn{8}{l}{\textit{Secondary Cost-Aware Utility Ablation (Not Included in Multiplicity Families)}} \\
+RF Fixed vs.\ RF + Cost-Aware & 11 / 4 / 7 & $+11.2$ & $+1.2$ & $[-45.2, 65.8]$ & $0.371974$ & --- & Not sig. \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize $^\S$Exact multiplicity families are kept distinct: original primary comparisons use Bonferroni $m=3$ (Rule, Markov, ASIP); the $90\text{ s}$ DOM-Hover principal family ($\{\text{Full\_99\_RF}, \text{Rule}, \text{Markov}\}$, Holm $m=3$) gives $p_{\text{Holm}}=0.003785$ (95\% CI $[97.9, 301.3]\text{ ms}$), while the Keep-Alive $90\text{ s}$ principal family ($\{\text{DOM\_Hover}, \text{NoKinematics}, \text{Markov}, \text{Rule}\}$, Holm $m=4$) gives $p_{\text{Holm}}=0.005047$ (independent 5{,}000-resample bootstrap 95\% CI $[101.6, 301.3]\text{ ms}$; $0.078147$ vs.\ Markov at $90\text{ s}$).}
+\end{table*}
+
+To test whether participant-level simulated latency gains generalize beyond aggregate request totals, we computed each participant's mean simulated cold-start latency saved across all $22$ held-out folds and applied two-sided paired Wilcoxon signed-rank tests with $5{,}000$-resample participant-level bootstrap $95\%$ confidence intervals (Table~\ref{tab:significance}). We preserve the evaluation-defined original primary family (Bonferroni-adjusted for $m=3$) alongside the separately registered DOM-Hover comparison (Holm $m=3$ in the $90\text{ s}$ DOM-Hover family; Holm $m=4$ in the Keep-Alive sensitivity family):
+
+\textbf{Primary and DOM-Hover Comparisons ($90\text{ s}$).} RF Fixed achieves statistically significant participant-level simulated latency gains over \textbf{Rule Baseline} ($16/22$ improved, mean gain $+207.1\text{ ms}$, $p=0.0022$, $p_{\text{Bonf}}=0.0066$), \textbf{Page-Level ASIP} ($19/22$ improved, $+202.0\text{ ms}$, $p=0.0066$, $p_{\text{Bonf}}=0.0199$), and deterministic \textbf{DOM-Hover-Only} ($15/22$ improved, $+197.8\text{ ms}$, $p=0.0013$, $p_{\text{Holm}}=0.0038$ in the $90\text{ s}$ $m=3$ family and $p_{\text{Holm}}=0.0050$ in the Keep-Alive $m=4$ family; rank-biserial $r=0.747$), whereas operational recall differs non-significantly ($-0.14\text{ pp}$, $p_{\text{Holm}}=0.5071$) and DOM-Hover incurs $0.45$ fewer wasted prewarms per participant ($p_{\text{Holm}}=0.0457$ in $m=3$). Against \textbf{Server-Side Markov} at $90\text{ s}$, RF Fixed improves $16/22$ participants ($+139.3\text{ ms}$, unadjusted $p=0.0391$), but \textit{this difference is not statistically significant after multiplicity correction} ($p_{\text{Bonf}}=0.1172$; Keep-Alive $m=4$ $p_{\text{Holm}}=0.0781$). Although the unadjusted bootstrap confidence interval ($[16.4, 267.0]\text{ ms}$) excludes zero, unadjusted intervals cannot be used to claim multiplicity-adjusted rank-test significance.
+
+\textbf{Cost-Aware Ablation.} Comparing \textit{RF Fixed (Nested)} head-to-head against \textit{RF + Cost-Aware (Nested)} yields $11$ participants improved under Fixed, $4$ tied, and $7$ improved under Cost-Aware, with a mean participant-level difference of $+11.2\text{ ms}$ (median $+1.2\text{ ms}$, $95\%$ CI $[-45.2, 65.8]\text{ ms}$, two-sided $p=0.3720$; pooled request-level difference $+6.1\text{ ms}$). Thus, there is no statistically significant evidence that Cost-Aware gating improves over fixed-threshold Random Forest in this uniform-memory setting.
+
+\subsection{Objective-Weight Sensitivity (\texorpdfstring{$W \in \{2, 4, 6, 8\}$}{W in 2, 4, 6, 8})}
+\label{sec:eval_w}
+
+\begin{table}[t]
+\centering
+\caption{Symmetric Nested LOPO Sensitivity Across Objective Weight $W$ ($218$ Cold Requests, Offline Simulation, Python Linear p95).}
+\label{tab:w_sens}
+\setlength{\tabcolsep}{3.1pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{clcccccc}
+\toprule
+\textbf{$W$} & \textbf{Method} & \textbf{Op.\ Rec.} & \textbf{Op.\ Prec.} & \textbf{Unused} & \textbf{Saved} & \textbf{p95} & \textbf{Unused} \\
+ & & \textbf{(\%)} & \textbf{(\%)} & \textbf{(Cnt)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{($\text{MB}\cdot\text{s}$)} \\
+\midrule
+2 & Markov & 66.5 & 69.0 & 65 & 1318.5 & 2400.0 & 1{,}497{,}600 \\
+2 & ASIP & 66.5 & 74.7 & 49 & 1306.1 & 2400.0 & 1{,}128{,}960 \\
+2 & RF Fixed & 82.1 & 79.2 & 47 & 1482.8 & 1915.0 & 1{,}082{,}880 \\
+2 & RF + CA & 83.0 & 81.2 & 42 & 1510.1 & 1900.0 & 967{,}680 \\
+\midrule
+4 & Markov & 66.5 & 69.0 & 65 & 1318.5 & 2400.0 & 1{,}497{,}600 \\
+4 & ASIP & 63.8 & 75.1 & 46 & 1253.8 & 2400.0 & 1{,}059{,}840 \\
+4 & \textbf{RF Fixed} & \textbf{82.6} & \textbf{81.8} & \textbf{40} & \textbf{1463.8} & \textbf{1915.0} & \textbf{921{,}600} \\
+4 & RF + CA & 82.1 & 82.1 & 39 & 1457.7 & 1900.0 & 898{,}560 \\
+\midrule
+6 & Markov & 60.6 & 70.2 & 56 & 1197.5 & 2400.0 & 1{,}290{,}240 \\
+6 & ASIP & 62.4 & 75.1 & 45 & 1222.8 & 2400.0 & 1{,}036{,}800 \\
+6 & RF Fixed & 83.5 & 83.9 & 35 & 1471.0 & 1900.0 & 806{,}400 \\
+6 & RF + CA & 83.0 & 83.4 & 36 & 1456.1 & 1900.0 & 829{,}440 \\
+\midrule
+8 & Markov & 52.8 & 75.7 & 37 & 1039.4 & 2400.0 & 852{,}480 \\
+8 & ASIP & 56.4 & 86.6 & 19 & 1112.3 & 2400.0 & 437{,}760 \\
+8 & RF Fixed & 84.4 & 85.2 & 32 & 1475.8 & 1900.0 & 737{,}280 \\
+8 & RF + CA & 83.9 & 85.5 & 31 & 1454.5 & 1900.0 & 714{,}240 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{fig1_pareto_tradeoff.png}
+    \caption{Symmetric Nested LOPO simulated latency-versus-unused-prewarm trade-off across objective weights $W \in \{2, 4, 6, 8\}$ ($n = 218$ cold requests, $90\text{ s}$ keep-alive). Marker shapes denote objective weights, with thick black outlines indicating the primary operating point ($W=4.0$). Server-Side Markov has identical coordinates at $W=2$ and $W=4$ ($65$ unused prewarms, $1318.5\text{ ms}$ saved), so its $W=4$ square coincides with $W=2$; Rule Baseline ($60$ unused, $1236.9\text{ ms}$ saved) is weight-invariant and omitted from this weight-tuned plot.}
+    \label{fig:pareto}
+\end{figure}
+
+Table~\ref{tab:w_sens} and Fig.~\ref{fig:pareto} show how all four tuned policies respond when the waste penalty $W$ varies symmetrically from $2$ to $8$. Both ML policies sustain $82.1\%$--$84.4\%$ operational $90\text{ s}$ recall and $1454.5$--$1510.1\text{ ms}$ simulated mean savings across the entire sweep, whereas Markov and ASIP lose substantial recall ($52.8\%$ and $56.4\%$ at $W=8$) when penalized more heavily for waste. Notably, tightening $W$ from $2$ to $8$ actually improves RF Fixed operational recall ($82.1\% \rightarrow 84.4\%$) while cutting expired unused prewarms from $47$ to $32$, consistent with reduced warm-slot contention under $\text{maxWarm}=2$. Comparing the two ML policies, RF + Cost-Aware yields slightly higher savings and lower waste at $W=2$ ($1510.1$ vs.\ $1482.8\text{ ms}$; $42$ vs.\ $47$ unused), whereas RF Fixed yields slightly higher savings at $W \in \{4, 6, 8\}$ while RF + CA saves one unused prewarm at $W=4$ and $W=8$. These results reflect a close latency--resource trade-off rather than universal superiority of either gating rule.
+
+\subsection{Keep-Alive Retention Sensitivity (\texorpdfstring{$15\text{ s}\text{--}90\text{ s}$}{15s--90s}, RQ4)}
+\label{sec:eval_ka}
+
+\begin{table*}[t]
+\centering
+\caption{Keep-Alive Sensitivity ($15$--$90\text{ s}$) Separating Full Trace Replay ($N_{\text{cold}} \in \{450, 352, 269, 218\}$) and Controlled Fixed-$218$ Cohort ($N_{\text{cold}}=218$), Evaluated Without Model Retraining ($W=4.0$, $\text{maxWarm}=2$, Offline Configured $\text{MB}\cdot\text{s}$).}
+\label{tab:keep_alive}
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccccc}
+\toprule
+\textbf{View ($N_{\text{cold}}$)} & \textbf{Method} & \textbf{Acc.} & \textbf{Wasted} & \textbf{Op.\ Rec.} & \textbf{Op.\ Prec.} & \textbf{Strict $5\text{ s}$} & \textbf{Hits $>5\text{ s}$} & \textbf{Full / Part.} & \textbf{Saved} & \textbf{p95} & \textbf{Total Config.} \\
+ & & \textbf{PW} & \textbf{(Cnt)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{Cov.\ (\%)} & \textbf{(\% Hits)} & \textbf{Hits} & \textbf{(ms/cold)} & \textbf{(ms)} & \textbf{Mem.\ ($\text{MB}\cdot\text{s}$)} \\
+\midrule
+Full Replay, $15\text{ s}$ ($450$) & \textbf{Full\_99\_RF} & 700 & 324 & 83.6 & 53.7 & 53.3 & 34.6 & 217 / 159 & 1296.0 & 2000.0 & 1{,}694{,}213 \\
+ & NoKinematics\_RF & 708 & 333 & 83.3 & 53.0 & 50.0 & 38.7 & 224 / 151 & \textbf{1308.5} & \textbf{1900.0} & 1{,}753{,}743 \\
+ & DOM\_Hover\_Only & 618 & \textbf{230} & \textbf{86.2} & \textbf{62.8} & \textbf{64.0} & 25.0 & 157 / 231 & 1106.6 & 2000.0 & \textbf{1{,}236{,}356} \\
+ & ContextOnly (SelectedML)$^\dagger$ & 622 & 338 & 63.1 & 45.7 & 31.8 & 46.5 & 220 / 64 & 1120.4 & 2100.0 & 1{,}727{,}310 \\
+ & ContextOnly (RF\_Only)$^\dagger$ & 683 & 374 & 68.7 & 45.2 & 32.0 & 51.1 & \textbf{242} / 67 & 1240.8 & 2000.0 & 1{,}913{,}456 \\
+ & Markov (Nested) & 606 & 397 & 46.4 & 34.5 & 18.2 & 56.9 & 180 / 29 & 869.9 & 2400.0 & 1{,}889{,}685 \\
+ & Rule Baseline & 739 & 462 & 61.6 & 37.5 & 38.4 & 35.7 & 161 / 116 & 969.0 & 2382.4 & 2{,}100{,}933 \\
+ & ASIP (Nested) & \textbf{475} & 295 & 40.0 & 37.9 & 17.6 & 52.8 & 149 / 31 & 737.7 & 2400.0 & 1{,}426{,}669 \\
+\midrule
+Full Replay, $30\text{ s}$ ($352$) & \textbf{Full\_99\_RF} & 458 & 163 & 83.8 & 64.4 & 41.8 & 49.2 & 190 / 105 & 1358.5 & \textbf{1900.0} & 1{,}864{,}890 \\
+ & NoKinematics\_RF & 462 & 165 & \textbf{84.4} & 64.3 & 39.2 & 52.9 & 204 / 93 & \textbf{1402.0} & \textbf{1900.0} & 1{,}886{,}106 \\
+ & DOM\_Hover\_Only & 424 & \textbf{127} & \textbf{84.4} & \textbf{70.0} & \textbf{55.7} & 33.7 & 139 / 158 & 1149.6 & 1939.2 & \textbf{1{,}417{,}110} \\
+ & Markov (Nested) & 415 & 211 & 58.0 & 49.2 & 13.4 & 75.5 & 189 / 15 & 1111.5 & 2400.0 & 2{,}302{,}040 \\
+\midrule
+Full Replay, $60\text{ s}$ ($269$) & \textbf{Full\_99\_RF} & 299 & 72 & \textbf{84.4} & 75.9 & 38.7 & 53.7 & 158 / 69 & \textbf{1431.7} & \textbf{1900.0} & 1{,}862{,}520 \\
+ & DOM\_Hover\_Only & 289 & \textbf{63} & 84.0 & \textbf{78.2} & \textbf{50.2} & 39.8 & 119 / 107 & 1205.1 & \textbf{1900.0} & \textbf{1{,}562{,}840} \\
+ & Markov (Nested) & 286 & 112 & 64.7 & 60.8 & 11.5 & 81.0 & 166 / 8 & 1271.5 & 2400.0 & 2{,}679{,}305 \\
+\midrule
+Fixed-218, $15\text{ s}$ ($218$) & \textbf{Full\_99\_RF} & 700 & 324 & 79.8 & 53.7 & 46.8 & 40.2 & 104 / 70 & 1298.6 & 2000.0 & 1{,}694{,}213 \\
+ & NoKinematics\_RF & 708 & 333 & 79.8 & 53.0 & 43.1 & 45.4 & 105 / 69 & \textbf{1306.2} & 1900.0 & 1{,}753{,}743 \\
+ & DOM\_Hover\_Only & 618 & \textbf{230} & \textbf{85.3} & \textbf{62.8} & \textbf{60.1} & 28.5 & 78 / 108 & 1148.5 & \textbf{1838.3} & \textbf{1{,}236{,}356} \\
+ & ContextOnly (SelectedML)$^\dagger$ & 622 & 338 & 56.9 & 45.7 & 25.2 & 54.8 & 94 / 30 & 1058.4 & 2100.0 & 1{,}727{,}310 \\
+ & ContextOnly (RF\_Only)$^\dagger$ & 683 & 374 & 65.6 & 45.2 & 27.5 & 58.0 & \textbf{110} / 33 & 1235.2 & 2100.0 & 1{,}913{,}456 \\
+ & Markov (Nested) & 606 & 397 & 45.0 & 34.5 & 13.3 & 66.3 & 88 / 10 & 869.7 & 2415.0 & 1{,}889{,}685 \\
+ & Rule Baseline & 739 & 462 & 58.3 & 37.5 & 34.4 & 39.4 & 78 / 49 & 989.5 & 2500.0 & 2{,}100{,}933 \\
+ & ASIP (Nested) & \textbf{475} & 295 & 39.4 & 37.9 & 13.8 & 61.6 & 75 / 11 & 758.1 & 2415.0 & 1{,}426{,}669 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize $^\dagger$\textit{ContextOnly (SelectedML)} selects Logistic Regression in $22/22$ folds, whereas \textit{ContextOnly (RF\_Only)} constrains inner selection to Random Forest ($22/22$). In Fixed-$218$, the $90\text{ s}$ baseline matches Table~\ref{tab:main_lopo}; at $30\text{ s}$ Fixed-$218$, Full\_99\_RF ($1397.3\text{ ms}$, $81.7\%$) exceeds DOM-Hover ($1176.2\text{ ms}$, $83.0\%$, $+221.9\text{ ms}$ participant mean, $p_{\text{Holm}}=0.00044$) and Markov ($1139.1\text{ ms}$, $57.8\%$, $+245.8\text{ ms}$, $p_{\text{Holm}}=0.0133$).}
+\end{table*}
+
+At $90\text{ s}$ keep-alive, Markov ($86.9\%$ hits $>5\text{ s}$) and ASIP ($84.2\%$ hits $>5\text{ s}$) ride long warm retention pools established after prior invocations or route entries. Table~\ref{tab:keep_alive} strips away that $90\text{ s}$ buffer without retraining any policy, exposing four quantitative findings across both Full Trace Replay ($450/352/269/218$ cold requests) and Fixed-$218$ ($218$ identical cold requests):
+\begin{enumerate}
+    \item \textbf{Event-Triggered Baselines Collapse as Retention Shrinks:} Because Markov fires once per invocation ($t_{\text{req}}+1\text{ ms}$) and ASIP once per route entry, tightening retention to $15\text{ s}$ converts inter-event user dwell into expired slots: Markov misses lacking a raw candidate inside $T_{\text{KA}}$ climb from $22$ ($90\text{ s}$) to $136$ ($15\text{ s}$), and ASIP misses climb from $32$ to $180$. In Full Replay ($90\text{ s}\rightarrow 15\text{ s}$), Markov plunges from $66.5\%$ to $46.4\%$ recall ($1318.5 \rightarrow 869.9\text{ ms}$ saved; $p_{\text{Holm}}=1.0\times 10^{-6}$ within-method $m=3$) and ASIP falls from $63.8\%$ to $40.0\%$ ($1253.8 \rightarrow 737.7\text{ ms}$). Under paired Holm ($m=4$ principal family), RF Fixed's participant-level latency advantage over Markov grows monotonically from $+139.3\text{ ms}$ at $90\text{ s}$ ($p_{\text{Holm}}=0.0781$, not sig.) to $\mathbf{+157.4\text{ ms}}$ at $60\text{ s}$ ($p_{\text{Holm}}=0.0229$), $\mathbf{+241.0\text{ ms}}$ at $30\text{ s}$ ($p_{\text{Holm}}=0.0012$), and $\mathbf{+432.6\text{ ms}}$ at $15\text{ s}$ ($21/22$ better, $p_{\text{Holm}}=2.0\times 10^{-5}$; Fixed-$218$ $15\text{ s}$: $+427.3\text{ ms}$, $p_{\text{Holm}}=8.2\times 10^{-5}$).
+    \item \textbf{Continuous Interaction Scoring Sustains Coverage via Short-Horizon Shift:} Scoring interaction frames at $25\text{ ms}$/$500\text{ ms}$ immediately re-emits candidates when slots expire, holding RF Fixed recall flat across $90\rightarrow 60\rightarrow 30\rightarrow 15\text{ s}$ ($82.6\%\rightarrow 84.4\%\rightarrow 83.8\%\rightarrow 83.6\%$ in Full Replay; $79.8\%$ in Fixed-$218$ at $15\text{ s}$) as hits $>5\text{ s}$ drop ($62.8\%\rightarrow 34.6\%$) and strict $5\text{ s}$ accepted cold coverage rises ($30.3\%\rightarrow 53.3\%$, $+22.14\text{ pp}$ within-method, $p_{\text{Holm}}=0.00016$). Mean saved latency declines moderately at $15\text{ s}$ ($1463.8\rightarrow 1296.0\text{ ms}$, $p_{\text{Holm}}=0.0158$ within-method) as tighter slots shorten lead time ($11{,}242 \rightarrow 2{,}614\text{ ms}$ median) and shift some full hits to partial hits.
+    \item \textbf{Persistent RF Fixed vs.\ DOM-Hover Trade-Off:} Across all four retention windows, RF Fixed significantly exceeds DOM-Hover on participant-level saved latency ($+184.8$ to $+228.9\text{ ms/cold}$ Full Replay, $p_{\text{Holm}} \le 0.0050$ in $m=4$; Fixed-$218$ $15\text{ s}$: $+156.1\text{ ms}$, $p_{\text{Holm}}=0.0229$), again driven by converting $77$ DOM-Hover partial hits into RF full hits at $15\text{ s}$ ($+83{,}026.4\text{ ms} = 97.4\%$ of $+85{,}249.5\text{ ms}$ net gain). Conversely, DOM-Hover reaches the highest $15\text{ s}$ recall ($86.2\%$ Full Replay, $85.3\%$ Fixed-$218$), highest precision ($62.8\%$), lowest waste ($230$), and $27.0\%$ lower total configured memory-time ($1.24\text{M}$ vs.\ $1.69\text{M MB}\cdot\text{s}$, $p_{\text{Holm}}=0.00085$).
+    \item \textbf{Configured Memory-Time Dynamics and Kinematics Null Result:} Although RF Fixed wasted prewarms rise from $40$ to $324$ as $15\text{ s}$ expirations trigger re-warming, total configured memory-time \textit{decreases} slightly ($1.84\text{M}\rightarrow 1.69\text{M MB}\cdot\text{s}$, $p_{\text{Holm}}=1.00$ within-method) because each expired $15\text{ s}$ slot accounts for $3{,}840\text{ MB}\cdot\text{s}$ rather than $23{,}040\text{ MB}\cdot\text{s}$. Meanwhile, \textit{NoKinematics\_RF} shows no statistically significant participant-level difference in mean saved latency vs.\ \textit{Full\_99\_RF} at any tested retention window ($p_{\text{Holm}} \ge 0.566$ Full Replay; $p_{\text{Holm}} \ge 0.876$ Fixed-$218$), while \textit{ContextOnly (SelectedML)} (Logistic Regression $22/22$) trails \textit{ContextOnly (RF\_Only)} across all $15$--$90\text{ s}$ settings ($1120.4$ vs.\ $1240.8\text{ ms}$ at $15\text{ s}$).
+\end{enumerate}
+
+\subsection{Feature-Group Ablations and DOM/Hover Decomposition (RQ2)}
+\label{sec:eval_ablation}
+
+\begin{table*}[t]
+\centering
+\caption{242-Fold Feature-Group Ablations ($154$ Macro Folds + $88$ Targeted DOM/Hover Folds, \texttt{\upshape scikit-learn==1.6.1}, $74{,}226$ Eligible Samples), Keeping SelectedML and RF\_Only Separate.}
+\label{tab:ablation_decomp}
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccccc}
+\toprule
+\textbf{Subset (Features)} & \textbf{Variant (Folds Selected)} & \textbf{OOF LL} & \textbf{8-Fn} & \textbf{90 s} & \textbf{90 s} & \textbf{90 s} & \textbf{90 s} & \textbf{15 s} & \textbf{15 s} & \textbf{15 s} & \textbf{15 s Config.} \\
+ & & \textbf{(Clip)} & \textbf{F1} & \textbf{Rec.\ (\%)} & \textbf{Prec.\ (\%)} & \textbf{Wst.} & \textbf{Saved (ms)} & \textbf{Rec.\ (\%)} & \textbf{Wst.} & \textbf{Saved (ms)} & \textbf{Mem.\ ($\text{MB}\cdot\text{s}$)} \\
+\midrule
+\multicolumn{12}{l}{\textit{Macro Feature-Group Ablations ($154$ Nested LOPO Folds across $7$ Subsets)}} \\
+\textbf{Full\_99} ($99$) & RF (22/22) & \textbf{1.0810} & \textbf{0.4333} & 82.6 & 81.8 & 40 & 1463.8 & 83.6 & 324 & 1296.0 & 1{,}694{,}213 \\
+NoKinematics ($60$) & RF (22/22) & 1.1085 & 0.4269 & \textbf{83.0} & 80.8 & 43 & \textbf{1469.4} & 83.3 & 333 & \textbf{1308.5} & 1{,}753{,}743 \\
+AllPointer\_DOM\_Hover\_NoCtx ($78$) & RF (22/22) & 1.1320 & 0.4170 & 78.4 & 78.4 & 47 & 1385.5 & --- & --- & --- & --- \\
+Pointer\_DOM\_Hover\_NoCtx ($39$) & SelectedML (RF 12, LR 10) & 1.1959 & 0.3891 & 77.1 & 79.2 & 44 & 1380.9 & 80.7 & 346 & 1246.0 & 1{,}765{,}377 \\
+Pointer\_DOM\_Hover\_NoCtx ($39$) & RF\_Only (RF 22/22) & 1.1888 & 0.3928 & 77.1 & 78.1 & 47 & 1403.0 & 78.2 & 376 & 1237.7 & 1{,}884{,}097 \\
+ContextOnly ($21$) & SelectedML (LR 22/22) & 1.2649 & 0.2290 & 66.5 & 84.8 & 26 & 1295.2 & 63.1 & 338 & 1120.4 & 1{,}727{,}310 \\
+ContextOnly ($21$) & RF\_Only (RF 22/22) & 1.3350 & 0.2560 & 72.9 & 79.9 & 40 & 1421.5 & 68.7 & 374 & 1240.8 & 1{,}913{,}456 \\
+RouteAppOnly ($16$) & SelectedML (LR 22/22) & 1.2871 & 0.0959 & 50.0 & \textbf{90.8} & \textbf{11} & 1018.5 & --- & --- & --- & --- \\
+RouteAppOnly ($16$) & RF\_Only (RF 22/22) & 1.4396 & 0.2168 & 63.8 & 89.7 & 16 & 1266.0 & --- & --- & --- & --- \\
+PurePointerKinematics\_Pos ($14$) & RF (22/22) & 1.4624 & 0.1180 & 61.0 & 70.4 & 56 & 1162.3 & 60.2 & 521 & 1016.5 & 2{,}408{,}428 \\
+\midrule
+\multicolumn{12}{l}{\textit{Targeted DOM Geometry vs.\ Hover Dwell Decomposition ($88$ Nested LOPO Folds across $4$ Subsets + Heuristic Control)}} \\
+DOM\_Static\_Only\_19 ($19$) & SelectedML (LR 22/22) & 1.2275 & 0.2668 & 72.5 & 77.5 & 46 & 1377.3 & 74.0 & 407 & 1240.2 & 2{,}009{,}888 \\
+DOM\_Static\_Only\_19 ($19$) & RF\_Only (RF 22/22) & 1.2228 & 0.3694 & 77.5 & 75.4 & 55 & 1424.4 & 77.6 & 417 & 1253.7 & 2{,}041{,}879 \\
+Hover\_Dwell\_Union\_18 ($18$) & SelectedML (MLP 18, LR 3, HGB 1) & 1.3811 & 0.2459 & 82.1 & 84.8 & 32 & 1252.8 & 82.9 & 255 & 1095.8 & 1{,}346{,}322 \\
+Hover\_Dwell\_Union\_18 ($18$) & RF\_Only (RF 22/22) & 1.4080 & 0.2657 & 77.1 & 80.8 & 40 & 1249.4 & 81.3 & 329 & 1147.8 & 1{,}695{,}321 \\
+Pure\_DOM\_Hover\_ML\_17 ($17$) & SelectedML (MLP 14, LR 8) & 1.3863 & 0.2498 & 80.3 & 85.4 & 30 & 1234.5 & 83.1 & 260 & 1073.1 & 1{,}359{,}926 \\
+Pure\_DOM\_Hover\_ML\_17 ($17$) & RF\_Only (RF 22/22) & 1.4185 & 0.2606 & 79.8 & 82.5 & 37 & 1230.0 & 83.1 & 303 & 1127.3 & 1{,}557{,}194 \\
+DOM\_Static\_Plus\_Hover\_37 ($37$) & SelectedML (RF 11, LR 11) & 1.2007 & 0.3734 & 78.9 & 80.4 & 42 & 1423.3 & 81.3 & 351 & 1279.6 & 1{,}788{,}487 \\
+DOM\_Static\_Plus\_Hover\_37 ($37$) & RF\_Only (RF 22/22) & 1.1924 & 0.3805 & 78.9 & 77.8 & 49 & \textbf{1481.7} & 80.4 & 409 & 1279.5 & 2{,}017{,}549 \\
+\midrule
+DOM\_Hover\_Only ($1$, $T_{\text{hover}}=0\text{ ms}$) & Heuristic Control & --- & --- & \textbf{83.0} & \textbf{85.8} & 30 & 1265.2 & \textbf{86.2} & \textbf{230} & 1106.6 & \textbf{1{,}236{,}356} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize \textit{Note:} $15\text{ s}$ Full Replay ($N_{\text{cold}}=450$) was run across all targeted decomposition subsets, DOM-Hover-Only, and five reference configurations (\texttt{Full\_99}, \texttt{NoKinematics}, \texttt{Pointer\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak NoCtx}, \texttt{ContextOnly}, and \texttt{PurePointer\allowbreak Kinematics\_\allowbreak Pos}); \texttt{AllPointer\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak NoCtx} ($78$) and \texttt{RouteAppOnly} ($16$) were evaluated at $90\text{ s}$ ($N_{\text{cold}}=218$) only.}
+\end{table*}
+
+Table~\ref{tab:ablation_decomp} synthesizes all $154$ macro-ablation folds and $88$ targeted DOM/Hover decomposition folds, separating \textit{SelectedML} from \textit{RF\_Only} wherever inner log-loss selects Logistic Regression, MLP, or HistGradientBoosting:
+\begin{itemize}
+    \item \textbf{Pure Kinematics Fail, and Dynamic Kinematics Do Not Establish Mean-Latency Gain:} Using only pointer position and kinematics (\texttt{PurePointer\allowbreak Kinematics\_\allowbreak Pos}, $14$ features) degrades $8$-function Macro-F1 to $0.1180$, OOF log-loss to $1.4624$ ($-0.4271$ nats vs.\ \texttt{Full\_99}, Holm $m=6$ $p_{\text{Holm}}=0.00012$), and $90\text{ s}$ recall to $61.0\%$ ($1162.3\text{ ms}$ saved, $p_{\text{Holm}}=3.3\times 10^{-5}$). Conversely, dropping all $39$ dynamic kinematic and motion-\allowbreak alignment features (\texttt{NoKinematics}, $60$ features) slightly degrades sample-\allowbreak level log-loss ($1.1085$ vs.\ $1.0810$, $p_{\text{Holm}}=0.0012$), yet yields \textit{no statistically significant difference} in mean latency saved at $90\text{ s}$ ($1469.4$ vs.\ $1463.8\text{ ms}$, $p_{\text{Holm}}=0.794$) or at $15\text{ s}$ ($1308.5$ vs.\ $1296.0\text{ ms}$, $p_{\text{Holm}}=0.566$, Keep-Alive $m=4$). Thus, kinematics refine short-\allowbreak horizon probabilities but are not established as necessary for $15$--$90\text{ s}$ operational savings.
+    \item \textbf{DOM Proximity vs.\ Hover Dwell Complementarity:} Separating static pointer-to-DOM distance (\texttt{DOM\_\allowbreak Static\_\allowbreak Only\_\allowbreak 19}) from union hover dwell (\texttt{Hover\_\allowbreak Dwell\_\allowbreak Union\_\allowbreak 18}) uncovers distinct mechanisms (Wilcoxon Holm $m=5$ internal family): \texttt{DOM\_\allowbreak Static\_\allowbreak Only\_\allowbreak 19} achieves substantially better OOF log-loss ($-0.1950$ nats \textit{SelectedML}, $p_{\text{Holm}}=5.0\times 10^{-6}$; $-0.2398$ nats \textit{RF\_Only}) and saves $+148.4\text{ ms/cold}$ more at $15\text{ s}$ (\textit{SelectedML}, $p_{\text{Holm}}=0.0130$), but suffers lower \textit{SelectedML} recall ($-10.0\text{ pp}$ at $90\text{ s}$, $p_{\text{Holm}}=0.0223$; $-8.6\text{ pp}$ at $15\text{ s}$, $p_{\text{Holm}}=0.0227$). Combining both (\texttt{DOM\_\allowbreak Static\_\allowbreak Plus\_\allowbreak Hover\_\allowbreak 37}) captures both benefits: adding hover raises \textit{SelectedML} recall ($+7.09\text{ pp}$ at $90\text{ s}$, $p_{\text{Holm}}=0.0449$; $+6.82\text{ pp}$ at $15\text{ s}$, $p_{\text{Holm}}=0.0241$), while adding DOM proximity raises \textit{SelectedML} saved latency ($+178.7\text{ ms}$ at $90\text{ s}$, $p_{\text{Holm}}=0.0434$; $+177.8\text{ ms}$ at $15\text{ s}$, $p_{\text{Holm}}=0.0047$) and surpasses deterministic \textit{DOM-\allowbreak Hover-\allowbreak Only} ($+162.3\text{ ms}$ at $15\text{ s}$ \textit{SelectedML}, $p_{\text{Holm}}=0.0110$; $+218.1\text{ ms}$ at $90\text{ s}$ and $+162.5\text{ ms}$ at $15\text{ s}$ \textit{RF\_Only}, control Holm $m=5$ $p_{\text{Holm}} \le 0.0318$).
+    \item \textbf{Pure Browser Hover ML Cannot Beat Heuristic DOM-Hover; Screen Coordinates Add Zero Operational Gain:} Stripping geometric $d_1=0$ hover (\texttt{Pure\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak ML\_\allowbreak 17} vs.\ \texttt{Hover\_\allowbreak Dwell\_\allowbreak Union\_\allowbreak 18}) changes no operational metric ($p_{\text{Holm}} \ge 0.229$), and \texttt{Pure\_\allowbreak DOM\_\allowbreak Hover\_\allowbreak ML\_\allowbreak 17} fails to beat deterministic \textit{DOM-\allowbreak Hover-\allowbreak Only} ($-26.3$ to $-34.0\text{ ms}$ at $90\text{ s}$, $p_{\text{Holm}} \ge 0.981$). Likewise, adding raw screen coordinates $(x_{\text{norm}}, y_{\text{norm}})$ (\texttt{39} vs.\ \texttt{37}) provides zero operational gain ($p_{\text{Holm}} \ge 0.154$).
+    \item \textbf{Application Context Sharpens Calibration and Curbs Waste:} Adding route, application state, scroll, and device context (\texttt{Full\_99} and \texttt{NoKinematics} vs.\ \texttt{DOM\_\allowbreak Static\_\allowbreak Plus\_\allowbreak Hover\_\allowbreak 37}) lowers OOF log-loss by $-0.0929$ to $-0.1285$ nats ($p_{\text{Holm}} \le 9.0\times 10^{-6}$, control $m=2$), raises Macro-F1 by $+0.076$--$+0.089$ ($p_{\text{Holm}} \le 3.0\times 10^{-6}$), and trims $15\text{ s}$ \textit{RF\_Only} waste ($409 \rightarrow 324$, configured memory-time $2.02\text{M}$ to $1.69\text{M}\text{ MB}\cdot\text{s}$). Note \textit{SelectedML} vs.\ \textit{RF\_Only} diverges sharply on \texttt{ContextOnly} ($21$ features): Logistic Regression ($22/22$ folds) drops to $66.5\%$ ($90\text{ s}$) / $63.1\%$ ($15\text{ s}$) recall and trails \texttt{Full\_\allowbreak 99\_\allowbreak RF} significantly at all KAs ($p_{\text{Holm}} \le 0.0178$, secondary $m=3$), whereas \texttt{ContextOnly\_\allowbreak RF\_\allowbreak Only} achieves $72.9\%$ / $68.7\%$ recall ($1421.5$ / $1240.8\text{ ms}$ saved; mean saved vs.\ \texttt{Full\_\allowbreak 99\_\allowbreak RF} $p_{\text{Holm}} \ge 0.156$, non-significant despite $+10.3$--$15.8\text{ pp}$ higher \textit{RF\_Only} recall under \texttt{Full\_\allowbreak 99\_\allowbreak RF}).
+\end{itemize}
+
+\subsection{Per-Function Error Mechanisms and Feature Attribution (RQ2 \& RQ3)}
+\label{sec:eval_per_fn}
+
+\begin{table*}[t]
+\centering
+\caption{Per-Function Operational $90\text{ s}$ Cold-Start Recall (\%) Under Boundary-Clean Nested LOPO ($W = 4.0$, $n = 218$ Cold Requests), Paired With $15\text{ s}$ Full-Replay Recall / Mean Saved ($n = 450$).}
+\label{tab:per_fn}
+\setlength{\tabcolsep}{4.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc|cc}
+\toprule
+\textbf{Function} & \textbf{Cold $n$} & \textbf{Rule} & \textbf{Markov} & \textbf{ASIP} & \textbf{DOM-Hover} & \textbf{RF Fixed} & \textbf{RF + CA} & \textbf{DOM-Hover ($15\text{ s}$)} & \textbf{RF Fixed ($15\text{ s}$)} \\
+ & \textbf{($90\text{ s}/15\text{ s}$)} & \textbf{($90\text{ s}$)} & \textbf{($90\text{ s}$)} & \textbf{($90\text{ s}$)} & \textbf{($90\text{ s}$)} & \textbf{($90\text{ s}$)} & \textbf{($90\text{ s}$)} & \textbf{Rec.\ / Saved (ms)} & \textbf{Rec.\ / Saved (ms)} \\
+\midrule
+\texttt{fn-home} & 39 / 69 & 41.0 & 33.3 & 30.8 & 38.5 & \textbf{43.6} & 41.0 & \textbf{52.2\%} / 539.6 & 50.7\% / \textbf{751.1} \\
+\texttt{fn-catalog} & 27 / 59 & 96.3 & 81.5 & 66.7 & \textbf{100.0} & 96.3 & 96.3 & \textbf{84.8\%} / 974.3 & 79.7\% / \textbf{1050.7} \\
+\texttt{fn-search} & 23 / 32 & \textbf{87.0} & 0.0 & 0.0 & 82.6 & 69.6 & 78.3 & \textbf{84.4\% / 1700.9} & 75.0\% / 1472.8 \\
+\texttt{fn-book} & 29 / 120 & 86.2 & 89.7 & 89.7 & 93.1 & \textbf{96.6} & 89.7 & \textbf{96.7\%} / 1436.1 & \textbf{96.7\% / 1580.8} \\
+\texttt{fn-reviews} & 25 / 39 & 60.0 & 64.0 & 60.0 & \textbf{84.0} & 80.0 & 80.0 & \textbf{89.7\% / 897.7} & 74.4\% / 832.0 \\
+\texttt{fn-cart} & 29 / 79 & 65.5 & 93.1 & 93.1 & 89.7 & \textbf{100.0} & 96.6 & 93.7\% / 971.4 & \textbf{94.9\% / 1317.7} \\
+\texttt{fn-checkout} & 23 / 26 & 56.5 & 87.0 & 87.0 & \textbf{100.0} & 91.3 & 95.7 & \textbf{96.2\%} / 1255.3 & \textbf{96.2\% / 1666.9} \\
+\texttt{fn-invoice} & 23 / 26 & 56.5 & 91.3 & 91.3 & \textbf{100.0} & \textbf{100.0} & \textbf{100.0} & \textbf{96.2\%} / 1234.7 & \textbf{96.2\% / 2026.5} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Table~\ref{tab:per_fn} breaks down per-function cold requests and operational performance across both $90\text{ s}$ ($n=218$) and $15\text{ s}$ Full Replay ($n=450$), exposing the mechanistic reasons behind aggregate differences:
+\begin{itemize}
+    \item \textbf{Checkout-\allowbreak Funnel Readiness Wins vs.\ Late Hover Arrival:} On \texttt{fn-cart}, \texttt{fn-checkout}, and \texttt{fn-invoice}, DOM-Hover achieves $89.7\%$--$100.0\%$ recall at $90\text{ s}$ ($93.7\%$--$96.2\%$ at $15\text{ s}$), yet saves markedly less latency than RF Fixed: $+1040.0\text{ ms/cold}$ RF edge on \texttt{fn-invoice} ($2351.2$ vs.\ $1311.2\text{ ms}$ at $90\text{ s}$; $+791.9\text{ ms}$ at $15\text{ s}$), $+480.1\text{ ms}$ on \texttt{fn-cart} ($90\text{ s}$; $+346.2\text{ ms}$ at $15\text{ s}$), and $+411.6\text{ ms}$ on \texttt{fn-checkout} at $15\text{ s}$. Form fill ratio (\texttt{form\_\allowbreak filled\_\allowbreak ratio}) and cart state alert RF Fixed seconds before clicking ($14$ \texttt{fn-invoice} full versus partial conversions alone add $+21{,}321.3\text{ ms}$ at $90\text{ s}$), whereas hover fires only $680$--$1{,}280\text{ ms}$ before click at $15\text{ s}$ (far below $1800$--$2500\text{ ms}$ cold starts).
+    \item \textbf{Revisit Dominance on \texttt{fn-book} and \texttt{fn-catalog} Under Short Keep-Alive:} Tightening retention from $90\text{ s}$ to $15\text{ s}$ exposes $+232$ revisit cold calls dominated by \texttt{fn-book} ($29$ to $120$ cold calls), \texttt{fn-cart} ($29$ to $79$), and \texttt{fn-catalog} ($27$ to $59$). On \texttt{fn-book}, both RF Fixed and DOM-Hover hold $96.7\%$ recall at $15\text{ s}$ ($1580.8$ vs.\ $1436.1\text{ ms}$ saved), whereas Markov ($54.2\%$) and ASIP ($47.5\%$) collapse. On \texttt{fn-catalog}, ContextOnly (SelectedML) collapses ($15.3\%$, $9/59$), while RF Fixed suffers $75$ wasted prewarms ($38.5\%$ precision) compared to DOM-Hover ($84.8\%$ recall, $63$ wasted).
+    \item \textbf{\texttt{fn-search} and \texttt{fn-reviews} Exception vs.\ Rule Over-Issuance:} Both Markov and ASIP score $0.0\%$ on \texttt{fn-search} across all keep-alive settings because search arises opportunistically. Notably, DOM-Hover exceeds RF Fixed on \texttt{fn-search} ($1982.6$ vs.\ $1511.6\text{ ms}$ at $90\text{ s}$; $1700.9$ vs.\ $1472.8\text{ ms}$ at $15\text{ s}$), and Rule Baseline reaches $87.0\%$ ($90\text{ s}$) / $81.2\%$ ($15\text{ s}$), because subtle search-bar hovers frequently stay below RF Fixed's $0.30$ threshold ($7$ misses at $90\text{ s}$ vs.\ $4$ for DOM-Hover). Inspecting Rule Baseline logs confirms it ignores \texttt{search\_focused}/\texttt{search\_len} and instead emits $42$ \texttt{fn-search} prewarms ($20$ consumed, $22$ expired; $47.6\%$ precision at $90\text{ s}$, escalating to $106$ wasted issues at $15\text{ s}$) near the persistent top header.
+    \item \textbf{Causal Boundary on \texttt{fn-home}:} Across \textit{all} eight methods and all four keep-alive settings, exactly $22$ session-opening \texttt{fn-home} requests arrive at or before the first telemetry tick ($\texttt{miss\_pre\_telemetry\_n} = 22$), imposing an observable causal ceiling of $43.6\%$ ($90\text{ s}$) to $50.7\%$ ($15\text{ s}$) recall for RF Fixed.
+\end{itemize}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{fig4_feature_importance.png}
+    \caption{Top-$15$ browser-side features ranked by $5$-fold participant-grouped (\texttt{GroupKFold}) permutation importance (mean drop in $8$-function Macro-F1 $\pm 1\text{ SD}$) on the boundary-clean dataset ($n = 74{,}226$ eligible samples).}
+    \label{fig:fi}
+\end{figure}
+
+\textbf{Feature Attribution.} Fig.~\ref{fig:fi} reports $5$-fold participant-grouped permutation importance (drop in $8$-function Macro-F1 across five repeats per fold, evaluated on up to $4{,}000$ randomly sampled held-out rows per fold) for Random Forest on the $74{,}226$ boundary-clean eligible samples. Of the top-$15$ features, nine capture DOM target geometry and pointer-to-target alignment: seven per-function spatial/directional features led by \texttt{fn\_\allowbreak min\_\allowbreak dist\_\allowbreak cart} ($0.0163 \pm 0.0085$), \texttt{fn\_\allowbreak min\_\allowbreak dist\_\allowbreak search} ($0.0132 \pm 0.0070$), \texttt{fn\_\allowbreak min\_\allowbreak dist\_\allowbreak book} ($0.0099 \pm 0.0052$), \texttt{fn\_\allowbreak max\_\allowbreak cos\_\allowbreak book} ($0.0086 \pm 0.0046$), \texttt{fn\_\allowbreak min\_\allowbreak dist\_\allowbreak catalog} ($0.0081 \pm 0.0093$), \texttt{fn\_\allowbreak approach\_\allowbreak catalog} ($0.0065 \pm 0.0045$), and \texttt{fn\_\allowbreak in\_\allowbreak top5\_\allowbreak cart} ($0.0065 \pm 0.0089$), alongside global nearest-target distances \texttt{d2\_norm} ($0.0074 \pm 0.0049$) and \texttt{d1\_norm} ($0.0073 \pm 0.0091$). Five reflect route and application state (\texttt{search\_len}, \texttt{route\_\allowbreak order\_\allowbreak id}, \texttt{search\_\allowbreak focused}, \texttt{form\_\allowbreak filled\_\allowbreak ratio}, and \texttt{route\_\allowbreak checkout}), and one captures scroll state (\texttt{scroll\_depth}, $0.0144 \pm 0.0078$). Cross-fold standard deviations are wide, with several features' $\pm 1\text{ SD}$ intervals crossing zero, reflecting inter-participant behavioral variance and collinearity among the $99$ correlated browser signals. Because permutation rankings provide only descriptive attribution under collinearity, they must be interpreted alongside our $242$ outer folds of Nested LOPO ablation retraining in Section~\ref{sec:eval_ablation}.
+
+\subsection{Device Breakdown, Simulated RTT, and Simulated Platform Profiles}
+\label{sec:eval_robustness}
+
+\begin{table}[t]
+\centering
+\caption{Descriptive Simulated Operational $90\text{ s}$ Performance at $W = 4.0$ by Declared Device at $t = 0$ (Mouse: $8$ Participants, $75$ Cold; Touchpad: $14$ Participants, $143$ Cold; Offline Simulation).}
+\label{tab:device}
+\setlength{\tabcolsep}{3.3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Method} & \textbf{Device} & \textbf{Op.\ Rec.} & \textbf{Op.\ Prec.} & \textbf{Unused} & \textbf{Saved} & \textbf{p95} \\
+ & & \textbf{(\%)} & \textbf{(\%)} & \textbf{(Cnt)} & \textbf{(ms)} & \textbf{(ms)} \\
+\midrule
+Rule Baseline & Mouse & 66.7 & 78.1 & 14 & 1233.1 & 2030.0 \\
+ & Touchpad & 67.8 & 67.8 & 46 & 1238.9 & 2490.0 \\
+Markov (Nested) & Mouse & 65.3 & 79.0 & 13 & 1303.0 & 2400.0 \\
+ & Touchpad & 67.1 & 64.9 & 52 & 1326.7 & 2400.0 \\
+ASIP (Nested) & Mouse & 64.0 & 82.8 & 10 & 1249.0 & 2400.0 \\
+ & Touchpad & 63.6 & 71.7 & 36 & 1256.2 & 2400.0 \\
+\textbf{RF Fixed (Nested)} & \textbf{Mouse} & \textbf{85.3} & \textbf{87.7} & \textbf{9} & \textbf{1563.8} & \textbf{1800.0} \\
+ & \textbf{Touchpad} & \textbf{81.1} & \textbf{78.9} & \textbf{31} & \textbf{1411.4} & \textbf{2090.0} \\
+RF + CA (Nested) & Mouse & 82.7 & 87.3 & 9 & 1519.4 & 1830.0 \\
+ & Touchpad & 81.8 & 79.6 & 30 & 1425.3 & 1900.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{fig3_device_comparison.png}
+    \caption{Descriptive simulated operational $90\text{ s}$ cold-start recall at $W = 4.0$ segmented by device declared at session start ($t = 0$: $8$ mouse participants, $75$ cold requests; $14$ touchpad participants, $143$ cold requests).}
+    \label{fig:device}
+\end{figure}
+
+\textbf{Declared Device Breakdown (Descriptive).} Table~\ref{tab:device} and Fig.~\ref{fig:device} report operational simulation performance stratified by the device declared at session start (\texttt{declared\_device}, $t=0$). RF Fixed attains $85.3\%$ operational recall ($87.7\%$ precision, $1563.8\text{ ms}$ simulated saved, $1800.0\text{ ms}$ p95) on mouse sessions ($n=8$, $75$ cold requests) and $81.1\%$ operational recall ($78.9\%$ precision, $1411.4\text{ ms}$ simulated saved, $2090.0\text{ ms}$ p95) on touchpad sessions ($n=14$, $143$ cold requests), outperforming all three non-ML baselines within both descriptive strata. Under the exploratory post-hoc \texttt{input\_device} grouping ($5$ mouse, $47$ cold; $17$ touchpad, $171$ cold), RF Fixed achieves $83.0\%$ and $82.5\%$ operational recall, respectively. Because subgroup sizes are small and imbalanced and no formal device-interaction test was run, these figures are descriptive and do not establish statistical equivalence across pointing devices.
+
+\begin{table}[t]
+\centering
+\caption{Simulated Network RTT Sensitivity ($0$--$100\text{ ms}$, $218$ Cold Requests, $90\text{ s}$ Keep-Alive, Python Linear p95).}
+\label{tab:rtt}
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{clccccc}
+\toprule
+\textbf{RTT} & \textbf{Method} & \textbf{Op.\ Rec.} & \textbf{Op.\ Prec.} & \textbf{Unused} & \textbf{Saved} & \textbf{p95} \\
+\textbf{(ms)} & & \textbf{(\%)} & \textbf{(\%)} & \textbf{(Cnt)} & \textbf{(ms)} & \textbf{(ms)} \\
+\midrule
+0 & Rule Baseline & 67.4 & 71.0 & 60 & 1236.9 & 2400.0 \\
+0 & Markov (Nested) & 66.5 & 69.0 & 65 & 1318.5 & 2400.0 \\
+0 & ASIP (Nested) & 63.8 & 75.1 & 46 & 1253.8 & 2400.0 \\
+0 & \textbf{RF Fixed (Nested)} & \textbf{82.6} & \textbf{81.8} & \textbf{40} & \textbf{1463.8} & \textbf{1915.0} \\
+0 & RF + CA (Nested) & 82.1 & 82.1 & 39 & 1457.7 & 1900.0 \\
+\midrule
+50 & Rule Baseline & 67.4 & 71.0 & 60 & 1231.1 & 2400.0 \\
+50 & Markov (Nested) & 66.5 & 69.0 & 65 & 1316.9 & 2400.0 \\
+50 & ASIP (Nested) & 63.8 & 75.1 & 46 & 1251.3 & 2400.0 \\
+50 & \textbf{RF Fixed (Nested)} & \textbf{82.6} & \textbf{81.8} & \textbf{40} & \textbf{1453.0} & \textbf{1915.0} \\
+50 & RF + CA (Nested) & 82.1 & 82.1 & 39 & 1446.8 & 1900.0 \\
+\midrule
+100 & Rule Baseline & 67.4 & 71.0 & 60 & 1225.0 & 2402.8 \\
+100 & Markov (Nested) & 66.5 & 69.0 & 65 & 1314.9 & 2400.0 \\
+100 & ASIP (Nested) & 63.8 & 75.1 & 46 & 1248.3 & 2400.0 \\
+100 & \textbf{RF Fixed (Nested)} & \textbf{82.1} & \textbf{81.4} & \textbf{41} & \textbf{1442.0} & \textbf{1915.0} \\
+100 & RF + CA (Nested) & 81.7 & 81.7 & 40 & 1435.9 & 1900.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{fig5_rtt_sensitivity.png}
+    \caption{Sensitivity of mean simulated cold-start latency saved to simulated client-to-control-plane network RTT ($0$, $50$, and $100\text{ ms}$) across $218$ cold requests at $W = 4.0$. Server-Side Markov and Page-Level ASIP are also evaluated under Nested LOPO (as in Table~\ref{tab:rtt}); the y-axis is zoomed to approximately $1215$--$1475\text{ ms}$ to highlight RTT sensitivity.}
+    \label{fig:rtt}
+\end{figure}
+
+\textbf{Simulated Network RTT Sensitivity.} Table~\ref{tab:rtt} and Fig.~\ref{fig:rtt} evaluate sensitivity to simulated control-plane round-trip delays of $0$, $50$, and $100\text{ ms}$ (subtracted from prewarm lead time in the offline simulator, rather than measured over a live network). Across $0 \rightarrow 100\text{ ms}$ simulated RTT, RF Fixed declines modestly from $82.6\%$ to $82.1\%$ operational recall, $81.8\%$ to $81.4\%$ precision, and $1463.8\text{ ms}$ to $1442.0\text{ ms}$ mean simulated saved ($-21.8\text{ ms}$), with unused prewarms increasing from $40$ to $41$ and linear p95 remaining unchanged at $1915.0\text{ ms}$. RF + Cost-Aware exhibits an analogous $21.8\text{ ms}$ decrease ($1457.7 \rightarrow 1435.9\text{ ms}$), while Rule Baseline ($1236.9 \rightarrow 1225.0\text{ ms}$), Markov ($1318.5 \rightarrow 1314.9\text{ ms}$), and ASIP ($1253.8 \rightarrow 1248.3\text{ ms}$) show smaller slopes due to longer median hit lead times ($19.2$--$25.2\text{ s}$ vs.\ $11.2\text{ s}$ for RF Fixed).
+
+\begin{table*}[t]
+\centering
+\caption{Simulated Platform-Parameter Profile Sensitivity (Offline Trace-Driven Replay, Not Live Platform Deployments; Python Linear p95).}
+\label{tab:platforms}
+\setlength{\tabcolsep}{5.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Simulated Profile} & \textbf{Method} & \textbf{Cold $n$} & \textbf{Op.\ Rec.\ (\%)} & \textbf{Op.\ Prec.\ (\%)} & \textbf{Unused (Cnt)} & \textbf{Sim.\ Saved (ms)} & \textbf{Sim.\ p95 (ms)} \\
+\midrule
+\textit{Knative-like} & Rule Baseline (Native Regen.) & 269 & 63.6 & 60.0 & 114 & 1279.0 & 2875.0 \\
+($60\text{ s}$ KA, $1.15\times$ Cold) & Server-Side Markov (Frozen) & 269 & 64.7 & 60.8 & 112 & 1451.1 & 2760.0 \\
+ & Page-Level ASIP (Frozen) & 269 & 59.1 & 65.4 & 84 & 1324.3 & 2760.0 \\
+ & \textbf{RF Fixed (Frozen)} & \textbf{269} & \textbf{84.4} & \textbf{75.9} & \textbf{72} & \textbf{1604.7} & \textbf{2185.0} \\
+ & RF + CA (Frozen $90\text{ s}$-utility) & 269 & 84.4 & 76.7 & 69 & 1610.3 & 2185.0 \\
+ & RF + CA (Profile-Adapted Utility) & 269 & 84.8 & 73.1 & 84 & 1669.3 & 2139.0 \\
+\midrule
+\textit{OpenWhisk-like} & Rule Baseline (Native Regen.)$^\dagger$ & 184 & 73.9 & 98.6 & 2 & 1245.1 & 2042.0 \\
+($300\text{ s}$ KA, $0.9\times$ Cold) & Server-Side Markov (Frozen) & 184 & 70.1 & 97.7 & 3 & 1273.1 & 2160.0 \\
+ & Page-Level ASIP (Frozen) & 184 & 68.5 & 99.2 & 1 & 1237.5 & 2160.0 \\
+ & \textbf{RF Fixed (Frozen)} & \textbf{184} & \textbf{81.5} & \textbf{98.7} & \textbf{2} & \textbf{1360.1} & \textbf{1710.0} \\
+ & RF + CA (Frozen $90\text{ s}$-utility) & 184 & 80.4 & 98.7 & 2 & 1333.0 & 1710.0 \\
+ & RF + CA (Profile-Adapted Utility) & 184 & 64.7 & 100.0 & 0 & 945.0 & 2160.0 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize $^\dagger$Exact JS--Python row-by-row parity was verified for Native Regenerated Rule Baseline on both profiles ($691$ requests). Under OpenWhisk-like ($n=184$), the sorted cold-latency arrays are identical, yielding $2042.0\text{ ms}$ under Python linear interpolation and $1890.0\text{ ms}$ under JavaScript floor-index quantiles.}
+\end{table*}
+
+\textbf{Simulated Platform-Parameter Profiles.} Table~\ref{tab:platforms} evaluates two offline simulation profiles representing contrasting keep-alive and cold-start regimes without re-running model training: a \textit{Knative-like} profile ($60\text{ s}$ keep-alive, $1.15\times$ configured cold start, $269$ cold requests) and an \textit{OpenWhisk-like} profile ($300\text{ s}$ keep-alive, $0.9\times$ configured cold start, $184$ cold requests). Frozen \textit{RF Fixed} maintains its simulated operational advantage across both parameter regimes: under the stringent Knative-like profile, it achieves $84.4\%$ operational recall, $75.9\%$ precision, $72$ unused prewarms, $1604.7\text{ ms}$ mean simulated saved, and $2185.0\text{ ms}$ p95 (vs.\ $2760.0$--$2875.0\text{ ms}$ for the three baselines); under the OpenWhisk-like profile, it reaches $81.5\%$ operational recall, $98.7\%$ precision, $2$ unused prewarms, $1360.1\text{ ms}$ mean simulated saved, and $1710.0\text{ ms}$ p95 (vs.\ $2042.0$--$2160.0\text{ ms}$ for baselines).
+
+The profile-adapted Cost-Aware variant illustrates an important operational caveat: plugging the $300\text{ s}$ keep-alive into Eq.~\eqref{eq:utility} without retuning $\lambda$ scales $C_{\text{waste}}$ by $3.33\times$, eliminating unused prewarms ($0$ unused, $100.0\%$ precision) at the cost of a steep simulated latency drop ($64.7\%$ operational recall, $945.0\text{ ms}$ saved, $2160.0\text{ ms}$ p95). Conversely, under the shorter $60\text{ s}$ Knative-like keep-alive, scaling $C_{\text{waste}}$ down lowers effective thresholds, raising mean simulated savings to $1669.3\text{ ms}$ ($2139.0\text{ ms}$ p95) while increasing unused prewarms from $69$ to $84$. Thus, changing platform keep-alive parameters inside a utility gate requires recalibrating $\lambda$ rather than treating $\lambda$ as platform-invariant.
+
+\subsection{Out-of-Fold Prediction Quality and Calibration}
+\label{sec:eval_prob}
+
+To isolate the predictive quality of the $9$-class Random Forest classifier from downstream simulator mechanics, we audited the verified $22$-fold outer out-of-fold (OOF) probability arrays across all $74{,}226$ clean training-eligible samples ($38{,}007$ \texttt{none} and $36{,}219$ function-positive samples, $48.8\%$). Exact row-level alignment, $9$-class ordering, and simplex validity (zero NaN/infinite entries, all probabilities in $[0,1]$, row sums within $1 \pm 1.2\times 10^{-15}$) were verified directly against the original pipeline source code and fold checkpoints.
+
+\textbf{Global Discrimination and Log-Loss Conventions.} Across all $74{,}226$ eligible samples, the uncalibrated outer OOF Random Forest probabilities achieve $0.5874$ Top-1 accuracy (participant mean $0.5730 \pm 0.0797$), $0.4612$ $9$-class Macro-F1 ($0.5679$ weighted F1), $0.4333$ $8$-function Macro-F1 ($0.4451$ weighted F1), $0.4822$ $9$-class Macro one-vs-rest Average Precision (AP), $0.4548$ $8$-function Macro OvR AP (defined as the step-function precision--recall sum $\text{AP} = \sum_n (R_n - R_{n-1}) P_n$ via \texttt{average\_precision\_score}, distinct from trapezoidal PR-AUC), and $0.5518$ multiclass Brier score ($\frac{1}{N}\sum_{i=1}^N \sum_{k=0}^8 (p_{i,k} - \mathbf{1}[y_i=k])^2 \in [0, 2]$; participant mean $0.5668 \pm 0.0795$). For multiclass log-loss, we report both preprocessing conventions explicitly: (i) the original source-compatible clipping and row-renormalization convention (\texttt{np.clip(P, 1e-6, 1.0)} followed by row renormalization, as verified in the evaluation notebook) yields \textbf{$1.0810$} ($1.080969$; participant mean $1.1093 \pm 0.1747$); and (ii) raw probabilities evaluated with current \texttt{scikit-learn} \texttt{float64} clipping ($\varepsilon \approx 2.22 \times 10^{-16}$) yield \textbf{$1.0855$} ($1.085460$; participant mean $1.1122 \pm 0.1725$). The entire $+0.0045$ shift arises from exactly $15$ eligible samples ($0.0202\%$) assigned zero true-class probability, all belonging to \texttt{fn-catalog} in participant \texttt{RSNS9LM9}.
+
+\begin{table}[t]
+\centering
+\caption{Per-Class Outer OOF Prediction Quality and Calibration ($n = 74{,}226$ Clean Eligible Samples, $22$-Fold LOPO Random Forest).}
+\label{tab:oof_per_class}
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrccccr}
+\toprule
+\textbf{Class} & \textbf{Supp.} & \textbf{Prev.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{OvR AP} & \textbf{OvR ECE} \\
+ & & \textbf{(\%)} & & & & \textbf{(Step)} & \textbf{(15-bin)} \\
+\midrule
+\texttt{none} & 38{,}007 & 51.20 & 0.6122 & 0.7771 & 0.6849 & 0.7016 & 0.0378 \\
+\texttt{fn-home} & 3{,}936 & 5.30 & 0.5822 & 0.2528 & 0.3525 & 0.3899 & 0.0086 \\
+\texttt{fn-catalog}$^\dagger$ & 6{,}661 & 8.97 & 0.6014 & 0.3259 & 0.4227 & 0.4298 & 0.0180 \\
+\texttt{fn-search} & 1{,}185 & 1.60 & 0.7440 & 0.3654 & 0.4901 & 0.4975 & 0.0072 \\
+\texttt{fn-book} & 10{,}704 & 14.42 & 0.4892 & 0.4184 & 0.4511 & 0.4588 & 0.0184 \\
+\texttt{fn-reviews} & 2{,}919 & 3.93 & 0.5669 & 0.1668 & 0.2578 & 0.2836 & 0.0080 \\
+\texttt{fn-cart} & 7{,}765 & 10.46 & 0.5908 & 0.5176 & 0.5518 & 0.5702 & 0.0105 \\
+\texttt{fn-checkout} & 1{,}263 & 1.70 & 0.3303 & 0.4964 & 0.3967 & 0.3967 & 0.0089 \\
+\texttt{fn-invoice} & 1{,}786 & 2.41 & 0.6271 & 0.4793 & 0.5433 & 0.6115 & 0.0040 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize $^\dagger$\texttt{fn-catalog} accounts for all $15$ exact-zero true-class probability predictions (participant \texttt{RSNS9LM9}). OvR AP is computed via \texttt{average\_precision\_score} ($\sum_n (R_n - R_{n-1}) P_n$).}
+\end{table}
+
+\textbf{Per-Class Strengths and Weaknesses.} Table~\ref{tab:oof_per_class} shows substantial class-level heterogeneity beneath the aggregate averages. At argmax classification, \texttt{none} is over-predicted ($48{,}244$ predictions vs.\ $38{,}007$ support), suppressing sample-level recall on most functions. Discrimination is strongest on \texttt{fn-cart} ($\text{F1}=0.5518$, $\text{AP}=0.5702$), \texttt{fn-invoice} ($\text{F1}=0.5433$, $\text{AP}=0.6115$), and \texttt{fn-search} precision ($0.7440$, though recall is $0.3654$, $\text{F1}=0.4901$). Conversely, performance is notably weaker on \texttt{fn-reviews} ($\text{F1}=0.2578$, $\text{Recall}=0.1668$, $\text{AP}=0.2836$), \texttt{fn-home} ($\text{F1}=0.3525$, $\text{Recall}=0.2528$), and \texttt{fn-checkout} precision ($0.3303$, where Top-1 predictions exceed ground-truth support by $1.50\times$).
+
+\textbf{Calibration and Participant-Level Dispersion.} Pooled across all $74{,}226$ samples, the uncalibrated probabilities exhibit low $15$-bin top-label Expected Calibration Error ($\text{ECE} = 0.0230$; mean $8$-function OvR $\text{ECE} = 0.0104$), with mean Top-1 confidence ($0.5849$) closely matching empirical accuracy ($0.5874$, gap $-0.0025$). However, inspecting reliability bins and individual folds reveals two important caveats: (i) above $0.80$ predicted confidence ($7.9\%$ of samples), the model is systematically overconfident (weighted mean confidence $0.8598$ vs.\ $0.8067$ empirical accuracy); and (ii) \textit{participant-level} $15$-bin top-label ECE averages $0.0904 \pm 0.0349$ (range $0.0293$--$0.1565$) because individual sessions swing from underconfident ($-0.1230$) to overconfident ($+0.1531$) as user browsing pace shifts positive-function prevalence across $21.7\%$--$78.2\%$. Thus, low pooled ECE reflects partial cross-participant cancellation rather than uniform per-user calibration, and no post-hoc calibration method was validated.
+
+\textbf{Diagnostic Threshold Decoupling (Diagnostic Only).} A diagnostic-only sweep over fixed thresholds $\tau \in [0.05, 0.80]$ on raw unsmoothed outer OOF probabilities (\texttt{clean\_eligible = 1}) confirms that classification quality, pre-slot $5\text{ s}$ coverage, and post-slot simulator behavior peak at different regimes: sample-level $8$-function Macro-F1 peaks at $\tau=0.25$ ($0.4687$) and pre-slot $5\text{ s}$ cold coverage peaks at $\tau=0.05$ ($89.9\%$ covered, $56.0\%$ ready), yet low thresholds worsen post-slot strict $5\text{ s}$ coverage ($20.6\%$) by locking the two speculative slots early. Raising $\tau$ to $0.60$ lifts diagnostic post-slot strict $5\text{ s}$ coverage to $45.4\%$ while degrading $90\text{ s}$ simulated p95 latency to $2400.0\text{ ms}$ (with strict $5\text{ s}$ full readiness at $8.3\%$); across the entire sweep, accepted $5\text{ s}$ full readiness never exceeds $11.0\%$ ($24/218$ at $\tau=0.30$, where diagnostic $90\text{ s}$ p95 latency is $1815.0\text{ ms}$). Because this sweep evaluates outer OOF probabilities directly, it is strictly diagnostic and is not used to select a final policy; the nested LOPO results in Sections~\ref{sec:eval_main}--\ref{sec:eval_horizon} remain authoritative.
+
+\subsection{In-Flight Cold-Start Overlap Sensitivity}
+\label{sec:eval_inflight}
+
+Across all $691$ boundary-clean requests, exactly one invocation ($0.14\%$) arrived while a preceding cold start of the same function (\texttt{fn-search}, configured $2400.0\text{ ms}$) was still within its initialization window ($1731.4\text{ ms}$ gap) and was treated as \texttt{already\_warm} under the default keep-alive rule. Re-evaluating the \texttt{Audit v3.4.1-boundary-clean} checkpoints under two explicit sensitivity models ($n_{\text{cold}}=219$) leaves all policy rankings and statistical conclusions unchanged: (i)~under \textit{queue-wait for remaining initialization}, RF Fixed achieves $82.6\%$ operational recall, $1460.2\text{ ms}$ simulated mean saved, and $1910.0\text{ ms}$ p95 (RF + CA: $82.2\%$, $1454.1\text{ ms}$, $1900.0\text{ ms}$), with two-sided paired Wilcoxon remaining significant against Rule ($+205.3\text{ ms}$, $p_{\text{Bonf}}=0.0066$) and ASIP ($+204.1\text{ ms}$, $p_{\text{Bonf}}=0.0199$) and non-significant against Markov ($+142.0\text{ ms}$, $p=0.0359$, $p_{\text{Bonf}}=0.1076$); and (ii)~under a \textit{worst-case concurrent cold start}, RF Fixed achieves $82.2\%$ operational recall, $1457.1\text{ ms}$ simulated mean saved, and $2010.0\text{ ms}$ p95 (RF + CA: $81.7\%$, $1451.0\text{ ms}$, $1900.0\text{ ms}$; all baselines remain at $2400.0\text{ ms}$ p95), with identical significance verdicts against Rule ($+205.3\text{ ms}$, $p_{\text{Bonf}}=0.0066$), ASIP ($+200.8\text{ ms}$, $p_{\text{Bonf}}=0.0199$), and Markov ($+138.7\text{ ms}$, $p=0.0391$, $p_{\text{Bonf}}=0.1172$).
+
+\section{Discussion and Threats to Validity}
+\label{sec:discussion}
+
+\subsection{Interpretation of Experimental Findings}
+\label{sec:disc_interp}
+
+\textbf{DOM-Hover as a Strong Baseline vs.\ Multi-Signal ML Lead Time.} Our DOM-Hover, keep-alive sensitivity, and ablation experiments show that deterministic \textit{DOM-Hover-Only} ($T_{\text{hover}}=0\text{ ms}$) is a remarkably strong low-complexity baseline: it matches or edges \textit{RF Fixed} on operational recall ($83.0\%$ vs.\ $82.6\%$ at $90\text{ s}$; $86.2\%$ vs.\ $83.6\%$ at $15\text{ s}$) while delivering higher precision ($85.8\%$ vs.\ $81.8\%$ at $90\text{ s}$) and $27.0\%$ lower configured speculative memory-time at $15\text{ s}$. Moreover, \texttt{Pure\_DOM\_Hover\_ML\_17} achieves statistically indistinguishable latency savings from the $0\text{ ms}$ heuristic ($p_{\text{Holm}} \ge 0.981$), showing that applying ML to hover signals alone adds no operational benefit. Nevertheless, \textit{RF Fixed} delivers significant simulated mean latency gains over DOM-Hover across every keep-alive window ($+184.8$ to $+228.9\text{ ms/cold}$, $p_{\text{Holm}} \le 0.0050$ in $m=4$). Lead-time transition audits explain why: waiting for a pointer to cross into a DOM element leaves only $\approx 680$--$1{,}280\text{ ms}$ before click at $15\text{ s}$, causing partial hits under $1800$--$2500\text{ ms}$ cold starts, whereas multi-signal ML uses pre-hover DOM distance gradients and application state (\texttt{form\_filled\_ratio}, \texttt{cart\_count}) to initiate prewarms earlier---converting $37$ ($90\text{ s}$) to $77$ ($15\text{ s}$) partial hits into full hits ($97.4\%$--$103.4\%$ of total net gain), especially on checkout-funnel handlers (\texttt{fn-invoice}, \texttt{fn-cart}, \texttt{fn-checkout}). Conversely, \textit{RF Fixed} still trails DOM-Hover on \texttt{fn-search} and incurs higher configured $\text{MB}\cdot\text{s}$.
+
+\textbf{Kinematics Null Result, DOM vs.\ Hover Complementarity, and Context Calibration.} Our $242$ outer ablation folds revise an earlier assumption that pointer kinematics drive operational gains. \texttt{PurePointer\allowbreak Kinematics\_\allowbreak Pos} performs poorly ($0.1180$ F1, $61.0\%$ $90\text{ s}$ recall), and dropping all $39$ dynamic kinematic and motion-\allowbreak alignment features (\texttt{NoKinematics}) produces \textit{no statistically significant degradation} in simulated mean latency saved across any retention window ($15$--$90\text{ s}$, $p_{\text{Holm}} \ge 0.566$ Full Replay; $p_{\text{Holm}} \ge 0.876$ Fixed-$218$). While non-significance does not establish formal statistical equivalence (a $-70$ to $+65\text{ ms}$ confidence width remains under $N=22$), kinematics primarily refine frame-\allowbreak level probabilities ($1.0810$ vs.\ $1.1085$ log-loss, $p_{\text{Holm}}=0.0012$) rather than changing $15$--$90\text{ s}$ container occupancy. Instead, targeted decomposition establishes complementary roles: static DOM proximity (\texttt{DOM\_\allowbreak Static\_\allowbreak Only\_\allowbreak 19}) yields earlier lead time and better $5\text{ s}$ calibration than hover alone, hover dwell (\texttt{Hover\_\allowbreak Dwell\_\allowbreak Union\_\allowbreak 18}) boosts \textit{SelectedML} recall, combining them (\texttt{DOM\_\allowbreak Static\_\allowbreak Plus\_\allowbreak Hover\_\allowbreak 37}) outperforms each component and beats DOM-Hover at $15\text{ s}$, and adding application/\allowbreak route context (\texttt{Full\_99} / \texttt{NoKinematics}) significantly sharpens probability quality ($-0.093$ to $-0.129$ nats) and cuts $15\text{ s}$ waste ($409 \rightarrow 324$ \textit{RF\_Only}).
+
+\textbf{Horizon vs.\ Retention and Why Markov/ASIP Collapse Under Short Keep-Alive.} Separating the strict $5\text{ s}$ prediction horizon from $15$--$90\text{ s}$ container retention is essential for honest FaaS evaluation. At $90\text{ s}$, $62.8\%$ of RF Fixed hits ($113/180$), $86.9\%$ of Markov hits, and $84.2\%$ of ASIP hits stem from containers retained beyond $5\text{ s}$, explaining why RF Fixed's $+139.3\text{ ms}$ edge over Markov is not Bonferroni-significant at $90\text{ s}$ ($p_{\text{Bonf}}=0.1172$). Once keep-alive shrinks to $15$--$30\text{ s}$, long retention pools no longer bridge inter-click dwell times, collapsing event-triggered Markov ($46.4\%$ recall) and ASIP ($40.0\%$) across revisit calls (\texttt{fn-book}, \texttt{fn-catalog}), while continuous browser scoring shifts hits into active $\le 5\text{ s}$ coverage ($30.3\% \rightarrow 53.3\%$) and opens a $+432.6\text{ ms/cold}$ gap over Markov at $15\text{ s}$ ($p_{\text{Holm}}=2.0\times 10^{-5}$). Meanwhile, strict $5\text{ s}$ full readiness remains bounded ($9.2\%$ at $90\text{ s}$, $18.0\%$ at $15\text{ s}$) by same-function slot locking and $1.8$--$2.5\text{ s}$ initialization delays.
+
+\textbf{Latency-vs.-Memory Trade-Off and Non-Significant Cost-Aware Gating.} Under uniform $256\text{ MB}$ memory and narrow configured cold starts ($1800$--$2500\text{ ms}$), expected-utility Cost-Aware gating yields no significant gain over fixed thresholding ($p=0.3720$), compounded by per-participant miscalibration ($0.0904$ mean ECE) and keep-alive scaling sensitivity (Section~\ref{sec:eval_robustness}). Notably, shrinking retention from $90\text{ s}$ to $15\text{ s}$ increases RF Fixed wasted prewarms ($40\rightarrow 324$) yet slightly lowers configured memory-time ($1.84\text{M}\rightarrow 1.69\text{M MB}\cdot\text{s}$), leaving system designers a clean choice between lower configured capacity cost (\textit{DOM-Hover-Only}) and maximal cold-start mitigation (\textit{RF Fixed} / \textit{NoKinematics\_RF}).
+
+\textbf{Conceptual Deployment Gap.} Deploying browser-side ML live would require running lightweight model inference locally (e.g.\ in a Web Worker via JS or ONNX Runtime WebAssembly) while sending compact function hints to a rate-limited control plane. Neither in-browser CPU overhead nor live FaaS concurrency dynamics were measured in this offline study.
+
+\subsection{Threats to Validity}
+\label{sec:disc_threats}
+
+\textbf{Internal Validity.} Study instructions rendered in an in-page overlay could influence user pacing or inject artificial pointer traces. We excluded all \texttt{is\_task\_ui = 1} intervals from training eligibility and applied causal EMA decay and prewarm suppression during replay. Our post-session boundary audit removed $209$ post-session events, reclassified $37$ post-session-derived positive labels (\texttt{RZKY45UY}) as right-censored, and right-censored one unclosed visibility interval at $t_{\text{end}}$. Pre-slot Rule Baseline candidates were not logged in the browser collector. The original $90\text{ s}$ three-comparison Bonferroni family was protocol-defined rather than preregistered prior to collection, and our diagnostic OOF threshold sweep is kept isolated from policy selection.
+
+\textbf{External Validity.} Our dataset covers $22$ participants interacting with a single eight-function e-commerce storefront (\textit{Al-Warraq}) on desktop/laptop hardware ($8$ mouse, $14$ touchpad), with cross-participant calibration variance ($0.0904$ mean ECE). Findings may not generalize to other application domains, deeper microservice graphs, or hover-free touch mobile devices where pointer trajectories and hover dwell are absent. Across all methods and retention windows, $22$ session-opening \texttt{fn-home} requests arrive before the first telemetry frame, bounding entry-point recall externally.
+
+\textbf{Construct Validity.} All operational outcomes rely on offline trace-driven replay rather than live FaaS deployment. Specifically: (i) local browser handler execution during Shadow Mode meant participants never experienced live $1.8$--$2.5\text{ s}$ cold-start stalls that could alter interaction pacing; (ii) cold-start delays ($1800$--$2500\text{ ms}$) are fixed configured values rather than stochastic container-boot and image-pull distributions on Knative or OpenWhisk; (iii) memory-time ($\text{MB}\cdot\text{s}$) reflects linear configured container capacity ($256\text{ MB}$), not physical host RSS memory or cloud provider billing; (iv) the simulator couples speculative slot TTL and invoked warm TTL to one shared \texttt{keep\_alive\_ms} timer and treats requests inside $T_{\text{KA}}$ as warm without modeling queue-proxy contention (audited for the $1/691$ overlapping request in Section~\ref{sec:eval_inflight}); (v) $15$--$90\text{ s}$ retention and $0$--$100\text{ ms}$ RTT sweeps assume $0\text{ ms}$ client ML CPU/inference latency and do not demonstrate live browser runtime overhead; (vi) exact JS--Python parity covers the deterministic Rule Baseline rather than a live ML runtime; (vii) while $242$ ablation folds isolate modality groups across recorded traces, observational co-occurrence plus irreducible DOM/scroll couplings ($d_1=0$ inside \texttt{DOM\_Static\_Only\_19} and \texttt{syncScrollHover} inside \texttt{dom\_hover\_id}) preclude randomized causal claims; and (viii) non-significant differences (such as $90\text{ s}$ Markov vs.\ RF Fixed, \textit{NoKinematics} vs.\ \textit{Full\_99}, or \textit{Pure\_DOM\_Hover\_ML\_17} vs.\ \textit{DOM-Hover-Only}) do not constitute formal statistical equivalence.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper investigated predicting upcoming backend FaaS function invocations from browser-side interaction and application-\allowbreak context signals through a $22$-\allowbreak participant Shadow Mode bookstore study ($81{,}228$ raw / $74{,}226$ eligible samples, $99$ features, $691$ requests) and strict offline Nested LOPO trace-\allowbreak driven evaluation across RQ1--RQ4:
+\begin{itemize}
+    \item \textbf{RQ1 (Prediction Quality vs.\ Retention):} Random Forest ($22/22$ folds) reaches $0.5874$ accuracy, $0.4333$ $8$-\allowbreak function Macro-F1, and $1.0810$ clipped log-loss, yielding $82.6\%$ operational recall and $1463.8\text{ ms}$ simulated savings at $90\text{ s}$, yet strict $5\text{ s}$ accepted coverage ($30.3\%$) and full readiness ($9.2\%$) reveal that $62.8\%$ of $90\text{ s}$ hits come from multi-\allowbreak second warm-\allowbreak pool retention.
+    \item \textbf{RQ2 (Signal Mechanisms):} Pure pointer kinematics perform weakly ($0.1180$ F1), and removing dynamic kinematics does not significantly reduce $15$--$90\text{ s}$ latency saved ($p_{\text{Holm}} \ge 0.566$). Instead, static DOM geometry drives earlier lead time and calibration, hover dwell raises recall coverage, and application/route context cuts log-loss and $15\text{ s}$ waste.
+    \item \textbf{RQ3 (Baseline Comparisons):} At $90\text{ s}$, \textit{RF Fixed} beats Rule ($p_{\text{Bonf}}=0.0066$), ASIP ($p_{\text{Bonf}}=0.0199$), and deterministic \textit{DOM-Hover-Only} ($+197.8\text{ ms/cold}$, $p_{\text{Holm}}=0.0038$ in $m=3$) by converting $37$ partial hits to full hits before hover entry, while \textit{DOM-Hover} achieves higher precision ($85.8\%$) and lower waste ($30$), Cost-Aware gating shows no gain ($p=0.3720$), and Markov is inconclusive at $90\text{ s}$ ($p_{\text{Bonf}}=0.1172$).
+    \item \textbf{RQ4 (Keep-Alive Sensitivity):} Tightening retention to $15\text{ s}$ collapses event-triggered Markov ($46.4\%$) and ASIP ($40.0\%$) while continuous ML holds $83.6\%$ recall via active $\le 5\text{ s}$ prediction ($53.3\%$) and reaches $+432.6\text{ ms/cold}$ over Markov ($p_{\text{Holm}}=2.0\times 10^{-5}$), as DOM-Hover saves $27.0\%$ configured memory-time.
+\end{itemize}
+
+Because all results derive from Shadow Mode traces and an offline simulator on a single bookstore SPA, measured live latency and physical memory savings remain unverified. Future work should benchmark live in-browser ML inference (Web Worker / WebAssembly) alongside a deployed Knative or OpenWhisk testbed with stochastic cold starts, physical RSS accounting, decoupled speculative-versus-warm TTL timers, heterogeneous memory tiers for cost-aware gating, and mobile or multi-application workloads.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
